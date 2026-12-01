@@ -157,7 +157,13 @@ export class Game {
     }
     if (this.config.events) this.nextEventAt = now + this.eventGap(this.rng.int(30000, 55000));
     this.syncTimer();
-    this.interval = setInterval(() => this.tick(), TICK_MS);
+    this.interval = setInterval(() => {
+      try {
+        this.tick();
+      } catch (err) {
+        console.error('[sayaç hatası]', err?.stack || err);
+      }
+    }, TICK_MS);
   }
 
   activeFor(m) {
@@ -253,14 +259,20 @@ export class Game {
     const serverRem = this.remainingMs();
     let shown = Number(displayedRemainingMs);
     if (!Number.isFinite(shown) || Math.abs(shown - serverRem) > DISPLAY_TOLERANCE_MS) shown = serverRem;
-    const res =
-      def.action(m.state, action, {
+    let res;
+    try {
+      res = def.action(m.state, action, {
         edgework: this.edgework,
         rng: this.rng,
         lang: this.lang,
         displayedRemainingMs: shown,
         needyProgress: m.needy && m.state.active ? 1 - Math.max(0, m.activeUntil - Date.now()) / this.activeFor(m) : 0,
       }) || {};
+    } catch (err) {
+      // Bozuk bir hamle modülü ya da sunucuyu düşürmesin
+      console.error(`[modül hatası] ${m.type}:`, err?.message || err);
+      return;
+    }
 
     if (m.needy) {
       if (res.deactivate) this.deactivateNeedy(m);

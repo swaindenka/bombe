@@ -23,7 +23,7 @@ Her şey tarayıcıda çalışır. Kurulum yok, hesap yok: biri oda kurar, diğe
   - Oda sahibi "Şimdi başla", "Durdur" ve "Yeni kampanya" diyebilir. Odadaki en iyi kampanya sonucu saklanır.
 - **Tek kişilik mod:** Arkadaşın yoksa ana sayfadaki **👤 Tek başına oyna** düğmesiyle (ya da lobideki **Tek kişi** sekmesinden) oynanır. Bombayı ve kılavuzu aynı anda görürsün: bomba solda, kılavuz sağda (**M** ile aç/kapa, telefonda bombanın üstüne açılır). Kolay / Normal / Zor / Uzman zorlukları var; tek kişi hem bakıp hem okuduğu için süreler daha uzundur ve her zorluğun kendi rekor listesi tutulur. Odaya biri katılırsa uzman olarak yardım edebilir.
 - **Modül adları (isteğe bağlı):** Lobideki "Modül adlarını göster" seçeneği açıkken imhacının bombasında her modülün altında, kılavuzdaki başlıkla aynı adı taşıyan bir etiket görünür. Yeni başlayanlar için idealdir.
-- **12 seviye ve serbest mod:** Seviyeler modülleri kademeli tanıtır; her seviye en fazla 2–3 yeni şey getirir ve lobide "Yeni:" rozetiyle gösterir. Zorluk düzgün artar: 3 modülden 9 modüle çıkılırken modül başına süre ~100 sn'den ~50 sn'ye iner, son iki seviyede hata hakkı 2'dir. Tamamlanan seviyeler ✓ ile işaretlenir. Serbest modda süre, modül sayısı, hata hakkı ve modül havuzu seçilir; **Kolay / Normal / Zor / Uzman** düğmeleri bunları tek tıkla doldurur.
+- **12 seviye ve serbest mod:** Seviyeler modülleri kademeli tanıtır; her seviye en fazla 2–3 yeni şey getirir ve lobide "Yeni:" rozetiyle gösterir. Zorluk düzgün artar: 3 modülden 9 modüle çıkılırken modül başına süre ~100 sn'den ~55 sn'ye iner, son iki seviyede hata hakkı 2'dir. Tamamlanan seviyeler ✓ ile işaretlenir. Serbest modda süre, modül sayısı, hata hakkı ve modül havuzu seçilir; **Kolay / Normal / Zor / Uzman** düğmeleri bunları tek tıkla doldurur.
 - **Açık odalar:** Oda kuran kişi odasının herkese açık mı (ana sayfadaki listede görünür) yoksa gizli mi (sadece kodla katılınır) olacağını oda kurarken ya da lobide 🌐/🔒 düğmesiyle seçer ve isteğe bağlı bir oda adı verir. Ana sayfada açık odalar; sahibi, oyuncu sayısı, durumu (lobide/oyunda), modu ve bomba diliyle canlı listelenir ve tek tıkla katılınır. Varsayılan gizlidir.
 - **Bölünmüş kılavuz:** 2 veya daha fazla uzman varsa kılavuzun bölümleri uzmanlar arasında paylaştırılır; kilitli sayfada o bölümün kimde olduğu yazar. Oyun sırasında bir uzman ayrılırsa ya da 8 saniyeden uzun süre bağlantısı koparsa onun sayfaları diğer uzmanlara açılır; kimse sayfasını kaybetmez.
 - **Dönen roller:** Her bombadan sonra imhacı sıradaki oyuncu olur.
@@ -36,12 +36,13 @@ Her şey tarayıcıda çalışır. Kurulum yok, hesap yok: biri oda kurar, diğe
 - **Duraklatma:** Oda sahibi oyunu duraklatabilir; sayaç, sürekli ilgi isteyen modüller ve olaylar donar.
 - **Tur sonu raporu:** Puan, hangi modülün kaçıncı saniyede çözüldüğü ve hangi modülde kaç hata yapıldığı.
 - **Rastgele olaylar:** Işıklar söner (fenerle bakılır), bomba sarsılır, alarm çalar, uzmanların kılavuzuna parazit girer, **elektrik dalgalanması** çözülmemiş bir modülün ekranını birkaç saniye karıncalandırır.
-- **Skor tablosu:** Oda içi istatistikler, takım puanı ve seviye başına en hızlı imha rekorları.
+- **Skor tablosu:** Oda içi istatistikler, takım puanı; seviye ve tek kişilik zorluk başına en hızlı imha rekorları.
 - **Ses tasarımı:** Her etkileşimin kendi sesi var (kablo kesme, şalter, kadran, fiş). Müzik katmanlıdır: süre azaldıkça arpej ve gerilim tonu devreye girer, hata aldıkça tempo artar. Son 10 saniyede bip sesi, lobide yumuşak bir ambiyans çalar. Hepsi kodla üretilir; ana ses, müzik ve efekt seviyeleri ayrı ayarlanır.
 - **Erişilebilirlik:** Renk körü etiketleri (renkli parçaların üzerine KI/MA/YE/SA gibi kısaltmalar) ve "efektleri azalt" seçeneği.
-- **Kısayollar:** Boşluk = bombayı çevir, E = kenarlar, M = kılavuz (tek kişilik mod), ok tuşları = imlecin altındaki labirent/pusula, `/` = kılavuzda ara.
+- **Kısayollar:** Boşluk = bombayı çevir, E = kenarlar, M = kılavuz (tek kişilik mod), ok tuşları = imlecin altındaki labirent, ikiz labirent ya da pusula, `/` = kılavuzda ara.
 - **Türkçe + İngilizce:** Arayüz dili kişiye özel, bombadaki kelimelerin dili oda ayarı.
 - **Mobil uyumlu kılavuz:** Uzmanlar kılavuzu telefondan okuyabilir.
+- **Sağlamlık:** Bozuk ya da kötü niyetli mesajlar sunucuyu çökertmez ve oyunu bozmaz (her olay ve hamle hata yakalamayla işlenir, hamle girdileri sıkı denetlenir). Soket başına hız sınırı mesaj yağdıran istemcileri durdurur. Rekorlar atomik yazılır ve sunucu kapanırken diske kaydedilir.
 
 ### Modüller
 
@@ -66,10 +67,10 @@ Her şey tarayıcıda çalışır. Kurulum yok, hesap yok: biri oda kurar, diğe
 | 3 | Sayı Yolu | 4×4 rakam tablosunda rakamın gösterdiği yöne adım adım yürüme (kenardan sarma, port kuralı), 2 aşama |
 | 3 | Kod Kırıcı | 5 renkten 4'lü gizli kodu 6 denemede bulma; ▲/● işaretlerinin anlamı çerçeve rengine göre değişir |
 | 3 | Resim Bulmacası | 5×5 sayılı resim bulmacasını (nonogram) mantıkla çözüp lambaya göre aynalayarak, ters çevirerek ya da baş aşağı girme |
-| 4 | Direnç Devresi | Renk bantlarından direnç değerleri, seri/paralel düzen, Ohm yasasıyla ana akım (mA); yanan gösterge gerilimi iki katına çıkarır |
-| 4 | İkiz Labirent | Görünmez duvarlı iki labirentte iki nokta aynı oklarla birlikte hareket eder (yanan gösterge varsa sağdaki ayna); duvarda bekleyen nokta, hamle sınırı |
 | 3 | Işık Paneli | Sembolün hedef desenine (yanan gösterge varsa tersine) ulaşma; her basış komşuları da değiştirir, kılavuz "ışık kovalama" yöntemini verir |
 | 3 | Sesteş | Birbirine çok benzeyen kelimeleri doğru tarif etme, 3 aşama |
+| 4 | Direnç Devresi | Renk bantlarından direnç değerleri, seri/paralel düzen, Ohm yasasıyla ana akım (mA); yanan gösterge gerilimi iki katına çıkarır |
+| 4 | İkiz Labirent | Görünmez duvarlı iki labirentte iki nokta aynı oklarla birlikte hareket eder (yanan gösterge varsa sağdaki ayna); duvarda bekleyen nokta, hamle sınırı |
 | ⏱ | Soğutucu | Kodun rakamlarına göre A/B/C |
 | ⏱ | Parola | Soru kelimesinin cevabı |
 | ⏱ | Telsiz | Çağrı kodunun kanalını ayarlayıp gönderme |
@@ -78,7 +79,7 @@ Her şey tarayıcıda çalışır. Kurulum yok, hesap yok: biri oda kurar, diğe
 
 ## Hızlıca çalıştırma (kendi bilgisayarında)
 
-Node.js 18 veya üstü gerekir.
+Node.js 20 veya üstü gerekir.
 
 ```bash
 npm install
@@ -88,7 +89,7 @@ npm install
 npm start
 ```
 
-Ardından tarayıcıda `http://localhost:3000` adresini aç. Aynı Wi-Fi'daki arkadaşların `http://<bilgisayarının-yerel-IP'si>:3000` adresinden bağlanabilir. Tek başına denemek için iki ayrı sekme açman yeterli: bir sekme imhacı, diğeri uzman olur.
+Ardından tarayıcıda `http://localhost:3000` adresini aç. Aynı Wi-Fi'daki arkadaşların `http://<bilgisayarının-yerel-IP'si>:3000` adresinden bağlanabilir. Arkadaşın yoksa ana sayfadaki **Tek başına oyna** düğmesiyle oynayabilirsin. Çok oyunculu akışı tek başına denemek için iki ayrı sekme açman yeterli: bir sekme imhacı, diğeri uzman olur.
 
 ## İnternete koyma (Render, ücretsiz)
 
@@ -107,7 +108,7 @@ Notlar:
 ## Nasıl oynanır?
 
 1. Biri **Oda kur** der ve davet bağlantısını paylaşır.
-2. Oda sahibi bir seviye ya da serbest mod seçer, sonra **Bombayı getir** der. İlk kez oynuyorsanız 1. seviyeden başlayın.
+2. Oda sahibi bir seviye, kampanya, serbest mod ya da tek kişi seçer, sonra **Bombayı getir** der. İlk kez oynuyorsanız 1. seviyeden başlayın.
 3. İmhacı bombayı çevirerek (Boşluk tuşu) ön ve arka yüze, **Kenarlar** görünümünden (E tuşu) seri numarası, pil, gösterge ve portlara bakar ve gördüklerini anlatır.
 4. Uzmanlar kılavuzda doğru sayfayı bulur, kasa bilgilerini ortak not defterine yazar ve imhacıya ne yapacağını söyler.
 5. Her yanlış hamle bir hata yazdırır ve sayacı %25 hızlandırır. Hata hakkı biterse ya da süre dolarsa... 💥
@@ -121,7 +122,7 @@ server/            Node.js sunucusu
   index.js         HTTP + Socket.IO giriş noktası
   rooms.js         odalar, oyuncular, roller, kılavuz paylaştırma
   game.js          bir bomba turu: sayaç, hatalar, sürekli ilgi isteyen modüller, olaylar
-  leaderboard.js   seviye rekorları (JSON dosyası)
+  leaderboard.js   seviye ve tek kişilik rekorlar (JSON dosyası, atomik yazılır)
 shared/            sunucu ve tarayıcının ortak kullandığı kurallar
   modules/         her modülün üretimi, görünümü ve doğrulaması
   icons.js         bomba ile kılavuzun ortak çizimleri (kapılar, terazi nesneleri)
@@ -131,9 +132,12 @@ shared/            sunucu ve tarayıcının ortak kullandığı kurallar
 public/            tarayıcı tarafı (derleme adımı yok)
   js/modules/      modüllerin bomba üzerindeki çizimi
   js/manual/       kılavuz sayfaları (TR/EN)
-  js/bomb.js       imhacı ekranı
+  js/bomb.js       imhacı ekranı (tek kişilik modda kılavuz paneli de burada)
   js/expert.js     uzman ekranı
+  js/lobby.js      lobi: modlar, seviyeler, ayarlar, skor tablosu
+  js/i18n.js       arayüz metinleri (TR/EN)
 test/              birim ve entegrasyon testleri
+  solver.js        her modül için doğru hamleyi üreten test çözücüsü
 ```
 
 Kılavuzdaki tablolar (kablo kuralları, şalter dizilimleri, glif değerleri, labirentler) oyunun kullandığı aynı veriden üretilir. Bu yüzden kılavuz ile oyun mantığı birbirinden kopamaz.
@@ -144,12 +148,12 @@ Kılavuzdaki tablolar (kablo kuralları, şalter dizilimleri, glif değerleri, l
 npm test
 ```
 
-Testler her modülün yüzlerce rastgele bombada doğru hamlelerle hatasız çözüldüğünü, kılavuzdaki kuralların (metinde yazıldığı gibi bağımsız uygulanınca) oyunla aynı sonucu verdiğini, bombada gereksiz modül tekrarı olmadığını, seviye eğrisinin düzgün arttığını, yanlış hamlelerin hata yazdırdığını, imhacıya giden görünümde çözüm bilgisi bulunmadığını ve her seviyenin tanıttığı modüllerin bombada gerçekten çıktığını kontrol eder. Gerçek soket bağlantılarıyla da oda kurma, katılma, kılavuz paylaştırma, kazanma, patlama, hızlanan sayaç, sürekli ilgi isteyen modüller, duraklatma, ortak notlar, puan ve yeniden bağlanma senaryolarını çalıştırır.
+Testler her modülün yüzlerce rastgele bombada doğru hamlelerle hatasız çözüldüğünü, kılavuzdaki kuralların (metinde yazıldığı gibi bağımsız uygulanınca) oyunla aynı sonucu verdiğini, bombada gereksiz modül tekrarı olmadığını, seviye eğrisinin düzgün arttığını, yanlış hamlelerin hata yazdırdığını, imhacıya giden görünümde çözüm bilgisi bulunmadığını ve her seviyenin tanıttığı modüllerin bombada gerçekten çıktığını kontrol eder. Her modüle bozuk hamleler gönderip hiçbirinin hata fırlatmadığını ve durumu bozmadığını da dener. Gerçek soket bağlantılarıyla oda kurma, katılma, kılavuz paylaştırma, kazanma, patlama, hızlanan sayaç, sürekli ilgi isteyen modüller, duraklatma, ortak notlar, puan, yeniden bağlanma, kampanya, tek kişilik mod, bozuk ve kötü niyetli mesajlar ve hız sınırı senaryolarını çalıştırır.
 
 ## Yeni modül eklemek
 
-1. `shared/modules/<ad>.js`: `generate`, `view`, `action` fonksiyonları (sürekli ilgi isteyen modüller için ayrıca `activate` ve isteğe bağlı `activeFor`).
-2. `shared/modules/index.js` içinde kaydet ve bir zorluk kademesine (`TIERS`) ekle. Bir seviyenin havuzuna girince lobide otomatik olarak "Yeni" rozetiyle tanıtılır.
-3. `public/js/modules/<ad>.js`: bomba üzerindeki çizim. Tıklanabilir öğelere `data-act='{"...":...}'` eklemen yeterli. Sadece tarayıcıda kalan seçimler için `local()`, her karede çizim için `frame()` kullanılabilir (örnekler: Bağlantı Panosu, Basınç Vanası).
-4. `public/js/manual/<ad>.js`: kılavuz sayfası. Ardından `public/js/manual/index.js` ve `public/js/i18n.js` içindeki modül adlarına ekle.
-5. `test/solver.js` içine çözücüsünü ekle; testler modülü otomatik olarak dener.
+1. `shared/modules/<ad>.js`: `generate`, `view`, `action` fonksiyonları (sürekli ilgi isteyen modüller için ayrıca `activate` ve isteğe bağlı `activeFor`). `view` çözümü asla içermemeli. `action` imhacıdan gelen girdiyi denetlemeli: sayılar için `Number.isInteger` ve sınır kontrolü, anahtar adları için `Object.hasOwn` (ör. `"__proto__"` gibi kalıtılmış adlar).
+2. `shared/modules/index.js` içinde kaydet ve bir zorluk kademesine (`TIERS`) ekle. Bir seviyenin havuzuna girince lobide otomatik olarak "Yeni" rozetiyle tanıtılır. Kampanyada kademeler bölüm bölüm açılır (`shared/campaign.js`); 4. kademe yalnızca son seviyede ve "Uzman" hazır ayarlarında çıkar.
+3. `public/js/modules/<ad>.js`: bomba üzerindeki çizim. Tıklanabilir öğelere `data-act='{"...":...}'` eklemen yeterli. Sadece tarayıcıda kalan seçimler için `local()`, her karede çizim için `frame()`, yerinde güncelleme için `update()` kullanılabilir (örnekler: Bağlantı Panosu, Basınç Vanası, Işık Paneli). Bomba ile kılavuzun ortak çizimleri `shared/icons.js` içinde durur.
+4. `public/js/manual/<ad>.js`: kılavuz sayfası (Tanıma → Gerekenler → kurallar → Örnek → Dikkat). Ardından `public/js/manual/index.js`, `public/js/manual/common.js` içindeki `NEEDS` (kasa bilgileri) ve `public/js/i18n.js` içindeki modül adlarına ekle. Örnekleri elle değil, modülün kendi fonksiyonlarıyla üret.
+5. `test/solver.js` içine çözücüsünü ekle; testler modülü otomatik olarak dener. Kılavuzdaki kuralı metindeki gibi bağımsız uygulayan bir test yazmak, kılavuz ile oyunun ayrışmasını önler.

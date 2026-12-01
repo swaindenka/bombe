@@ -323,7 +323,10 @@ async function createRoom({ solo = false } = {}) {
   // Tek başına oynamak için açılan oda her zaman gizlidir
   const isPublic = !solo && !!document.getElementById('publicInput')?.checked;
   const res = await request('room:create', { name, lang: getLang(), public: isPublic });
-  if (!res?.ok) return;
+  if (!res?.ok) {
+    if (res?.error) toast(t('err_' + res.error), 'danger');
+    return;
+  }
   enteredRoom(res);
   if (solo) socket.emit('room:settings', { mode: 'solo' });
 }

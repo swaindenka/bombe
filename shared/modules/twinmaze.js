@@ -165,7 +165,8 @@ export default {
   },
   action(s, a, ctx) {
     const d = a && a.move;
-    if (!TWIN_DIRS[d]) return {};
+    // Yalnızca N/E/S/W: "__proto__" gibi kalıtılmış anahtarlar sunucuyu çökertmesin
+    if (typeof d !== 'string' || !Object.hasOwn(TWIN_DIRS, d)) return {};
     s.pos = stepBoth(s, d, ctx.edgework);
     s.moves++;
     if (atGoal(s.pos, s.goal)) return { solved: true, changed: true };

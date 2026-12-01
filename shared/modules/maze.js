@@ -22,7 +22,8 @@ export default {
   },
   action(s, a) {
     const d = a && a.move;
-    if (!DIRS[d]) return {};
+    // Yalnızca N/E/S/W: "__proto__" gibi kalıtılmış anahtarlar konumu bozmasın
+    if (typeof d !== 'string' || !Object.hasOwn(DIRS, d)) return {};
     if (!canMove(s.maze, s.pos.x, s.pos.y, d)) return { strike: true };
     s.pos = { x: s.pos.x + DIRS[d].dx, y: s.pos.y + DIRS[d].dy };
     const solved = s.pos.x === s.goal.x && s.pos.y === s.goal.y;

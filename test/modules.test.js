@@ -829,3 +829,24 @@ test('uzman kademesi yalnızca son seviyede ve kampanyanın son bölümlerinde �
   assert.ok(hard.every((t) => FREE_PRESETS.expert.pool.includes(t) && SOLO_PRESETS.expert.pool.includes(t)));
   assert.deepEqual(DEFAULT_FREE.pool, STANDARD_TYPES);
 });
+
+test('bozuk hamleler hiçbir modülde hata fırlatmaz ve durumu sayı dışı değerlere bozmaz', () => {
+  const junk = [null, undefined, 0, 'x', [], {}, { press: 'x' }, { press: -1 }, { press: 1e9 }, { press: 1.5 }, { press: {} }, { press: '__proto__' },
+    { move: '__proto__' }, { move: 'constructor' }, { move: 'toString' }, { move: {} }, { cut: '1' }, { cut: 99 }, { toggle: -3 }, { toggle: '0' }, { cycle: 9 },
+    { connect: [0] }, { connect: 'ab' }, { connect: [0, 9] }, { unplug: 7 }, { rotate: 2 }, { tune: 5 }];
+  for (const [type, M] of Object.entries(MODULES)) {
+    for (const seed of SEEDS.slice(0, 15)) {
+      const rng = createRng(seed);
+      const e = generateEdgework(rng);
+      const s = M.generate(rng, e, 'tr');
+      if (M.needy && seed % 2) M.activate(s, rng, e, 'tr');
+      for (const a of junk) {
+        assert.doesNotThrow(() => M.action(s, a, { edgework: e, rng, lang: 'tr', displayedRemainingMs: 5000, needyProgress: 0.5 }), `${type} ${JSON.stringify(a)}`);
+      }
+      const json = JSON.stringify(M.view(s, e));
+      assert.ok(!json.includes('null,') || type !== 'maze', type);
+      if (type === 'maze') assert.ok(Number.isInteger(s.pos.x) && Number.isInteger(s.pos.y), 'labirent konumu bozulmaz');
+      if (type === 'twinmaze') assert.ok(s.pos.every((p) => Number.isInteger(p.x) && Number.isInteger(p.y)));
+    }
+  }
+});

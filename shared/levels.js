@@ -7,7 +7,7 @@ const T1 = TIERS[1];
 const ALL = REGULAR_TYPES;
 const N1 = NEEDY_TIERS[1];
 const NALL = NEEDY_TYPES;
-// Her seviye en fazla 2–3 yeni şey tanıtır; süre/modül oranı seviye ilerledikçe ~100 sn'den ~50 sn'ye iner
+// Her seviye en fazla 2–3 yeni şey tanıtır; süre/modül oranı seviye ilerledikçe ~100 sn'den ~55 sn'ye iner
 const L3 = [...T1, 'maze', 'scale'];
 const L4 = [...L3, 'patch'];
 const L5 = [...L4, 'elevator', 'stroop'];

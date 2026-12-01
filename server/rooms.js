@@ -12,7 +12,9 @@ const MAX_PLAYERS = 10;
 const ROOM_TTL_MS = 15 * 60 * 1000;
 const HOST_GRACE_MS = 20000;
 const AUTO_NEXT_MS = 12000; // kampanyada sonraki bombaya kadar sonuç ekranı süresi
-const RELEASE_DELAY_MS = 8000; // kopan uzman bu süre içinde dönmezse kılavuz sayfaları diğerlerine açılır
+const RELEASE_DELAY_MS = 8000;
+const RATE_BURST = 40; // bir soketin art arda gönderebileceği mesaj
+const RATE_PER_SEC = 20; // sonra saniyede // kopan uzman bu süre içinde dönmezse kılavuz sayfaları diğerlerine açılır
 const MODES = ['level', 'free', 'campaign', 'solo'];
 const NAME_MAX = 20;
 const LANGS = ['tr', 'en'];
@@ -339,7 +341,7 @@ class Room {
   }
 
   setNote(field, value, fromSocket) {
-    if (this.phase !== 'playing' || !(field in NOTE_FIELDS)) return;
+    if (this.phase !== 'playing' || !Object.hasOwn(NOTE_FIELDS, field)) return;
     const v = String(value ?? '').slice(0, NOTE_FIELDS[field]);
     if (this.notes[field] === v) return;
     this.notes[field] = v;
@@ -558,6 +560,27 @@ export class RoomManager {
     io.on('connection', (socket) => this.handleConnection(socket));
   }
 
+  /**
+   * Soket başına jeton kovası: anlık `burst` mesaj, sonra saniyede `perSec`. İnsan hızının çok üstünde;
+   * yalnızca mesaj yağdıran istemcileri durdurur. gameOptions.rateLimit === false kapatır (testler).
+   */
+  rateLimiter() {
+    const cfg = this.gameOptions?.rateLimit;
+    if (cfg === false) return () => true;
+    const burst = cfg?.burst ?? RATE_BURST;
+    const perSec = cfg?.perSec ?? RATE_PER_SEC;
+    let tokens = burst;
+    let at = Date.now();
+    return () => {
+      const now = Date.now();
+      tokens = Math.min(burst, tokens + ((now - at) / 1000) * perSec);
+      at = now;
+      if (tokens < 1) return false;
+      tokens--;
+      return true;
+    };
+  }
+
   newCode() {
     for (;;) {
       let c = '';
@@ -625,12 +648,28 @@ export class RoomManager {
 
   handleConnection(socket) {
     const reply = (ack, data) => typeof ack === 'function' && ack(data);
+    const allow = this.rateLimiter();
+    // Her olay: hız sınırı + hata yakalama. Bir işleyicideki hata yalnızca o mesajı düşürür,
+    // sunucuyu (ve bütün odaları) çökertmez.
+    const on = (ev, fn) =>
+      socket.on(ev, (...args) => {
+        if (!allow()) {
+          const ack = args[args.length - 1];
+          if (typeof ack === 'function') ack({ ok: false, error: 'rate_limited' });
+          return;
+        }
+        try {
+          fn(...args);
+        } catch (err) {
+          console.error(`[olay hatası] ${ev}:`, err?.stack || err);
+        }
+      });
     const asHost = (fn) => (payload) => {
       const c = this.ctx(socket);
       if (c && c.room.hostId === c.player.id) fn(c.room, payload, c.player);
     };
 
-    socket.on('room:create', (p = {}, ack) => {
+    on('room:create', (p = {}, ack) => {
       this.leaveCurrent(socket);
       const room = new Room(this, this.newCode(), p.lang);
       room.settings.public = p.public === true;
@@ -641,7 +680,7 @@ export class RoomManager {
       room.broadcast();
     });
 
-    socket.on('room:join', (p = {}, ack) => {
+    on('room:join', (p = {}, ack) => {
       const code = String(p.code || '')
         .toUpperCase()
         .trim();
@@ -669,63 +708,63 @@ export class RoomManager {
       if (room.phase === 'result' && room.lastResult) socket.emit('game:end', room.resultPayload());
     });
 
-    socket.on('room:leave', () => this.leaveCurrent(socket));
+    on('room:leave', () => this.leaveCurrent(socket));
 
     // Ana sayfadaki açık oda listesi
-    socket.on('rooms:watch', () => {
+    on('rooms:watch', () => {
       socket.join('browser');
       socket.emit('rooms:list', this.publicRooms());
     });
-    socket.on('rooms:unwatch', () => socket.leave('browser'));
+    on('rooms:unwatch', () => socket.leave('browser'));
 
-    socket.on(
+    on(
       'room:settings',
       asHost((room, s) => room.updateSettings(s))
     );
-    socket.on(
+    on(
       'room:kick',
       asHost((room, p, host) => room.kickPlayer(p && p.playerId, host.id))
     );
-    socket.on(
+    on(
       'room:defuser',
       asHost((room, p) => room.setDefuser(p && p.playerId))
     );
-    socket.on(
+    on(
       'game:start',
       asHost((room) => room.startGame())
     );
-    socket.on(
+    on(
       'game:pause',
       asHost((room, p) => room.phase === 'playing' && room.game?.setPaused(!!(p && p.paused)))
     );
-    socket.on('notes:set', (p = {}) => {
+    on('notes:set', (p = {}) => {
       const c = this.ctx(socket);
       if (c && c.player.id !== c.room.gameDefuserId) c.room.setNote(String(p.field), p.value, socket);
     });
-    socket.on(
+    on(
       'campaign:new',
       asHost((room) => room.resetCampaign())
     );
-    socket.on(
+    on(
       'campaign:hold',
       asHost((room) => room.holdCampaign())
     );
-    socket.on(
+    on(
       'game:abort',
       asHost((room) => room.abortGame())
     );
-    socket.on(
+    on(
       'game:lobby',
       asHost((room) => room.toLobby())
     );
 
-    socket.on('game:action', (p = {}) => {
+    on('game:action', (p = {}) => {
       const c = this.ctx(socket);
       if (!c || c.room.phase !== 'playing' || c.player.id !== c.room.gameDefuserId) return;
       c.room.game?.handleAction(String(p.moduleId), p.action, p.t);
     });
 
-    socket.on('client:error', (p = {}) => {
+    on('client:error', (p = {}) => {
       const c = this.ctx(socket);
       const s = (v, n) => String(v ?? '').slice(0, n);
       console.warn(`[istemci hatası] oda=${c?.room.code || '-'} v=${s(p.version, 12)} ${s(p.where, 80)}: ${s(p.message, 300)}\n  ${s(p.ua, 200)}\n  ${s(p.stack, 600)}`);
