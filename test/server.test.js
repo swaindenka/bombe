@@ -17,7 +17,7 @@ const emit = (socket, ev, data) => new Promise((resolve) => socket.emit(ev, data
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function setup(n = 3, gameOptions = {}) {
-  const srv = await createServer({ port: 0, dataFile: null, gameOptions: { startDelayMs: 30, ...gameOptions } });
+  const srv = await createServer({ port: 0, dataFile: null, gameOptions: { startDelayMs: 30, rateLimit: false, ...gameOptions } });
   const url = `http://localhost:${srv.port}`;
   const clients = [];
   for (let i = 0; i < n; i++) {
@@ -690,6 +690,74 @@ test('tek kişilik mod: tek oyuncu başlatır, zorluk ayarı uygulanır, rekor z
     clients[0].emit('room:settings', { soloDifficulty: 'nope' });
     await wait(30);
     assert.equal(room.settings.soloDifficulty, 'easy');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('sağlamlık: bozuk ve kötü niyetli mesajlar sunucuyu çökertmez, oyunu bozmaz', async () => {
+  const { srv, clients, room, cleanup } = await setup(2);
+  try {
+    clients[0].emit('room:settings', { mode: 'free', free: { regular: 2, needy: 0, pool: ['maze', 'twinmaze'], events: false } });
+    await wait(40);
+    const init = once(clients[0], 'game:init');
+    clients[0].emit('game:start');
+    await init;
+    await wait(80);
+    const g = room.game;
+    const before = JSON.stringify(g.modules.map((m) => m.state));
+    // Bütün olaylara içerik olarak null / sayı / dizi
+    const events = ['room:create', 'room:join', 'room:settings', 'room:kick', 'room:defuser', 'game:pause', 'notes:set', 'game:action', 'client:error', 'rooms:watch', 'campaign:hold'];
+    for (const ev of events) for (const p of [null, 42, 'x', [1, 2], { __proto__: null }]) clients[1].emit(ev, p);
+    // İmhacıdan, kalıtılmış anahtarlarla hamleler
+    for (const m of g.modules) for (const move of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) clients[0].emit('game:action', { moduleId: m.id, action: { move } });
+    clients[1].emit('notes:set', { field: 'constructor', value: 'x' });
+    clients[1].emit('notes:set', { field: '__proto__', value: 'x' });
+    await wait(200);
+    // Sunucu ayakta ve oyun bozulmadı
+    const health = await fetch(`http://localhost:${srv.port}/health`).then((r) => r.json());
+    assert.equal(health.ok, true);
+    assert.equal(JSON.stringify(g.modules.map((m) => m.state)), before, 'geçersiz hamleler durumu değiştirmez');
+    assert.equal(g.strikes, 0);
+    assert.ok(!Object.hasOwn(room.notes, 'constructor'));
+    assert.ok(g.modules.every((m) => m.state.pos && (Array.isArray(m.state.pos) ? m.state.pos.every((p) => Number.isInteger(p.x)) : Number.isInteger(m.state.pos.x))));
+  } finally {
+    await cleanup();
+  }
+});
+
+test('hız sınırı: mesaj yağdıran soket durdurulur, istek geri bildirimle reddedilir', async () => {
+  const { clients, room, cleanup } = await setup(2, { rateLimit: { burst: 5, perSec: 1 } });
+  try {
+    let accepted = 0;
+    const orig = room.updateSettings.bind(room);
+    room.updateSettings = (s) => {
+      accepted++;
+      orig(s);
+    };
+    for (let i = 0; i < 30; i++) clients[0].emit('room:settings', { title: 'oda ' + i });
+    await wait(150);
+    assert.ok(accepted <= 6, `30 mesajdan en çok ~5 kabul edilmeli (${accepted})`);
+    const res = await emit(clients[0], 'room:join', { code: 'ZZZZ', name: 'X' });
+    assert.deepEqual(res, { ok: false, error: 'rate_limited' });
+    // Diğer oyuncu etkilenmez
+    const other = await emit(clients[1], 'room:join', { code: 'ZZZZ', name: 'Y' });
+    assert.equal(other.error, 'room_not_found');
+  } finally {
+    await cleanup();
+  }
+});
+
+test('sürüm: package.json ile istemci/sunucu sürümü aynı, /health sürümü döndürür', async () => {
+  const fs = await import('fs');
+  const { VERSION } = await import('../shared/version.js');
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url)));
+  assert.equal(pkg.version, VERSION);
+  const { srv, cleanup } = await setup(1);
+  try {
+    const health = await fetch(`http://localhost:${srv.port}/health`);
+    assert.equal((await health.json()).version, VERSION);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
   } finally {
     await cleanup();
   }

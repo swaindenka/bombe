@@ -39,14 +39,22 @@ export class Leaderboard {
 
   scheduleSave() {
     if (!this.file || this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      try {
-        fs.mkdirSync(path.dirname(this.file), { recursive: true });
-        fs.writeFileSync(this.file, JSON.stringify(this.data, null, 2));
-      } catch (err) {
-        console.error('Rekorlar kaydedilemedi:', err.message);
-      }
-    }, 500);
+    this.saveTimer = setTimeout(() => this.flush(), 500);
+    this.saveTimer.unref?.();
+  }
+
+  /** Bekleyen kaydı hemen yazar. Önce geçici dosyaya yazıp taşır: yarıda kalan yazma dosyayı bozmaz. */
+  flush() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    if (!this.file) return;
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+      fs.renameSync(tmp, this.file);
+    } catch (err) {
+      console.error('Rekorlar kaydedilemedi:', err.message);
+    }
   }
 }

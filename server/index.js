@@ -7,13 +7,21 @@ import { fileURLToPath } from 'url';
 import { Server } from 'socket.io';
 import { RoomManager } from './rooms.js';
 import { Leaderboard } from './leaderboard.js';
+import { VERSION } from '../shared/version.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function createServer({ port = 3000, dataFile, gameOptions } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.get('/health', (_req, res) => res.json({ ok: true }));
+  // Temel güvenlik başlıkları (dış kaynak: yalnızca Google Fonts)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    next();
+  });
+  app.get('/health', (_req, res) => res.json({ ok: true, version: VERSION }));
   // no-cache: tarayıcı dosyayı saklar ama her açılışta ETag ile sorar. Böylece sunucu
   // güncellenince eski JS dosyaları kullanılmaz (değişmeyen dosyalar için sadece 304 döner).
   const statics = { etag: true, lastModified: true, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') };
@@ -30,6 +38,7 @@ export function createServer({ port = 3000, dataFile, gameOptions } = {}) {
       const close = () =>
         new Promise((r) => {
           rooms.close();
+          leaderboard.flush();
           io.close();
           server.close(() => r());
         });
@@ -42,7 +51,18 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const port = Number(process.env.PORT) || 3000;
   const dataFile = process.env.DATA_FILE || (process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'records.json') : undefined);
-  createServer({ port, dataFile }).then(({ port: p }) => {
-    console.log(`BOMBE çalışıyor: http://localhost:${p}`);
+  createServer({ port, dataFile }).then(({ port: p, close }) => {
+    console.log(`BOMBE v${VERSION} çalışıyor: http://localhost:${p}`);
+    // Barındırma servisi yeniden başlatırken rekorlar kaybolmasın
+    let closing = false;
+    const shutdown = (sig) => {
+      if (closing) return;
+      closing = true;
+      console.log(`${sig} alındı, kapanıyor…`);
+      close().then(() => process.exit(0));
+      setTimeout(() => process.exit(0), 3000).unref();
+    };
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
   });
 }

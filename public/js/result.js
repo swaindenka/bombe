@@ -1,4 +1,4 @@
-import { t, moduleName, getLang } from './i18n.js';
+import { t, moduleName } from './i18n.js';
 import { esc, formatDuration } from './dom.js';
 import { opName, livesHTML, pipsHTML, briefHTML } from './campaign-ui.js';
 

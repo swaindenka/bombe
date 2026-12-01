@@ -8,7 +8,6 @@ import { createRng } from './rng.js';
 import { TIERS, NEEDY_TIERS, REGULAR_TYPES } from './modules/index.js';
 
 export const CAMPAIGN_STAGES = 12;
-export const CAMPAIGN_LIVES = 3;
 
 // Kampanya zorluğu: kampanya başlarken seçilir ve o kampanya boyunca değişmez.
 // timeMul: süre çarpanı · strikesDelta: hata hakkı farkı · extraMods: bölüm başına ek koşul · lives: can

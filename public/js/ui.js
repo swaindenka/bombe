@@ -111,6 +111,7 @@ export function settingsHTML() {
         <li><kbd>Space</kbd> / <kbd>F</kbd> ${t('keyFlip')}</li>
         <li><kbd>E</kbd> ${t('keyEdges')}</li>
         <li><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> ${t('keyArrows')}</li>
+        <li><kbd>M</kbd> ${t('keyManual')}</li>
         <li><kbd>/</kbd> ${t('keySearch')}</li>
       </ul>
     </div>`;
