@@ -4,7 +4,8 @@ import { t, getLang, moduleName } from './i18n.js';
 import { esc, formatDuration } from './dom.js';
 import { LEVELS, FREE_LIMITS, PRESET_IDS, FREE_PRESETS, SOLO_PRESETS, SOLO_IDS, soloRecordId } from '/shared/levels.js';
 import { DIFFICULTIES, DIFFICULTY_IDS } from '/shared/campaign.js';
-import { REGULAR_TYPES, NEEDY_TYPES } from '/shared/modules/index.js';
+import { REGULAR_TYPES, NEEDY_TYPES, TIERS } from '/shared/modules/index.js';
+import { moduleStats, savedCampaign } from './records.js';
 import { VERSION } from '/shared/version.js';
 import { opName, livesHTML, pipsHTML, briefHTML } from './campaign-ui.js';
 
@@ -13,6 +14,7 @@ function campaignLobbyHTML(room, isHost) {
   const run = room.campaign?.run;
   const best = room.campaign?.best;
   const active = run && !run.over;
+  const saved = savedCampaign();
   const cur = room.settings.campaignDifficulty || 'normal';
   const diffPicker = `
     <div class="field-label">${t('difficulty')}</div>
@@ -32,6 +34,7 @@ function campaignLobbyHTML(room, isHost) {
       </div>`
     : `<p>${t('campaignNoRun')}</p>`;
   return `
+    ${isHost && !active && saved ? `<div class="camp-saved"><span>💾 ${t('campaignSaved')}: <b>${opName(saved.seed)}</b> · ${t('campaignStage')} ${saved.stage} · ${livesHTML(saved.lives, saved.maxLives)}</span><button class="btn btn-small btn-primary" data-ui="campaignRestore">▶ ${t('campaignRestore')}</button></div>` : ''}
     <div class="campaign-box">
       <b>🎯 ${t('modeCampaign')}</b>
       <p class="small">${t('campaignHint')}</p>
@@ -54,6 +57,37 @@ function soloLobbyHTML(room, isHost) {
       <div class="seg seg-diff">${SOLO_IDS.map((id) => `<button class="${cur === id ? 'on' : ''}" data-solodiff="${id}" ${isHost ? '' : 'disabled'}>${t('preset_' + id)}</button>`).join('')}</div>
       <p class="small muted">💣 ${p.regular} ${t('modules')}${p.needy ? ` + ⏱${p.needy}` : ''} · ⏲ ${formatDuration(p.time * 1000)} · ✕${p.strikes}${p.events ? ' · ⚡' : ''}</p>
     </div>`;
+}
+
+/** Alıştırma: kademelere göre modül seçimi */
+function practiceLobbyHTML(room, isHost) {
+  const cur = room.settings.practiceType || 'wires';
+  const btn = (ty) => `<button class="pick ${cur === ty ? 'on' : ''}" data-practice="${ty}" aria-pressed="${cur === ty}" ${isHost ? '' : 'disabled'}>${esc(moduleName(ty))}</button>`;
+  const group = (label, list) => `<div class="field-label">${label}</div><div class="chips">${list.map(btn).join('')}</div>`;
+  return `
+    <div class="campaign-box">
+      <b>🧪 ${t('modePractice')}</b>
+      <p class="small">${t('practiceHint')}</p>
+      <ul class="camp-rules"><li>♻ ${t('practiceRule1')}</li><li>📖 ${t('practiceRule2')}</li><li>✕ ${t('practiceRule3')}</li></ul>
+      ${[1, 2, 3, 4].map((k) => group(`${t('tier')} ${k}`, TIERS[k])).join('')}
+      ${group(`⏱ ${t('needy')}`, NEEDY_TYPES)}
+    </div>`;
+}
+
+/** Bu tarayıcıda biriken modül istatistikleri: en çok zorlananlar üstte */
+function moduleStatsHTML(isHost) {
+  const all = moduleStats();
+  if (!all.length) return `<p class="muted small">${t('statsEmpty')}</p>`;
+  const rows = all
+    .slice(0, 8)
+    .map(
+      (m) => `<tr><td>${esc(moduleName(m.type))}</td><td>${m.solved}/${m.seen}</td><td class="${m.strikes ? 'bad' : ''}">${m.strikes}</td><td>${
+        isHost ? `<button class="btn btn-small" data-ui="practiceModule" data-type="${m.type}" title="${t('statsPractice')}" aria-label="${esc(moduleName(m.type))}: ${t('statsPractice')}">🧪</button>` : ''
+      }</td></tr>`
+    )
+    .join('');
+  return `<table class="stats mod-stats"><thead><tr><th>${t('statsModule')}</th><th>${t('statsSolved')}</th><th>${t('statsStrikes')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="small muted">${t('statsHint')} <button class="link-btn" data-ui="clearStats">${t('statsClear')}</button></p>`;
 }
 
 const hue = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
@@ -181,7 +215,7 @@ export function lobbyHTML(room, me) {
         <section class="card card-players">
           <h2>${t('players')} <small>${connected}/${room.players.length}</small></h2>
           <ul class="players">${players}</ul>
-          ${connected < 2 && s.mode !== 'solo' ? `<p class="hint-box">👋 ${t('soloWarning')}</p>` : ''}
+          ${connected < 2 && s.mode !== 'solo' && s.mode !== 'practice' ? `<p class="hint-box">👋 ${t('soloWarning')}</p>` : ''}
         </section>
 
         <section class="card card-settings">
@@ -192,8 +226,9 @@ export function lobbyHTML(room, me) {
             <button class="tab ${s.mode === 'campaign' ? 'on' : ''}" data-mode="campaign" ${dis}>🎯 ${t('modeCampaign')}</button>
             <button class="tab ${s.mode === 'free' ? 'on' : ''}" data-mode="free" ${dis}>${t('modeFree')}</button>
             <button class="tab ${s.mode === 'solo' ? 'on' : ''}" data-mode="solo" ${dis}>👤 ${t('modeSolo')}</button>
+            <button class="tab ${s.mode === 'practice' ? 'on' : ''}" data-mode="practice" ${dis}>🧪 ${t('modePractice')}</button>
           </div>
-          ${s.mode === 'free' ? free : s.mode === 'campaign' ? campaignLobbyHTML(room, isHost) : soloMode ? soloLobbyHTML(room, isHost) : `<div class="levels">${levels}</div>`}
+          ${s.mode === 'free' ? free : s.mode === 'campaign' ? campaignLobbyHTML(room, isHost) : soloMode ? soloLobbyHTML(room, isHost) : s.mode === 'practice' ? practiceLobbyHTML(room, isHost) : `<div class="levels">${levels}</div>`}
           <div class="field-label">${t('options')}</div>
           <div class="toggles">
             ${toggle('splitManual', t('splitManual'), t('splitManualHint'))}
@@ -216,8 +251,9 @@ export function lobbyHTML(room, me) {
           <h2>${t('scoreboard')}</h2>
           <div class="team-line">${t('team')}: <b>${room.team.wins}</b> ${t('wins').toLocaleLowerCase(L)} / ${room.team.games} ${t('games').toLocaleLowerCase(L)} · <b>${room.team.points || 0}</b> ${t('points')}</div>
           <table class="stats"><thead><tr><th>${t('roomStats')}</th><th>${t('wins')}</th><th>${t('losses')}</th><th>${t('fastest')}</th></tr></thead><tbody>${statsRows}</tbody></table>
-          <h3>🏆 ${t('records')} · ${esc(recTitle)}</h3>
-          ${records}
+          ${s.mode === 'practice' ? '' : `<h3>🏆 ${t('records')} · ${esc(recTitle)}</h3>${records}`}
+          <h3>📊 ${t('statsTitle')}</h3>
+          ${moduleStatsHTML(isHost)}
         </section>
       </div>
       <div class="start-bar">
@@ -230,6 +266,8 @@ export function lobbyHTML(room, me) {
                     : `🎯 ${t('campaignStart')}`
                   : soloMode
                     ? `👤 ${t('soloStart')}`
+                    : s.mode === 'practice'
+                    ? `🧪 ${t('practiceStart')}: ${esc(moduleName(s.practiceType || 'wires'))}`
                     : `💣 ${t('start')}`
               }</button>`
             : `<div class="waiting">${t('waitingHost')}</div>`
@@ -249,9 +287,10 @@ export function bindLobby(root, getRoom, send) {
   root.addEventListener('click', (e) => {
     const room = getRoom();
     if (!room) return;
-    const el = e.target.closest('[data-defuser],[data-level],[data-mode],[data-clang],[data-vis],[data-cdiff],[data-preset],[data-solodiff]');
+    const el = e.target.closest('[data-defuser],[data-level],[data-mode],[data-clang],[data-vis],[data-cdiff],[data-preset],[data-solodiff],[data-practice]');
     if (!el || el.disabled) return;
     if (el.dataset.vis) send('room:settings', { public: el.dataset.vis === '1' });
+    else if (el.dataset.practice) send('room:settings', { practiceType: el.dataset.practice });
     else if (el.dataset.solodiff) send('room:settings', { soloDifficulty: el.dataset.solodiff });
     else if (el.dataset.cdiff) send('room:settings', { campaignDifficulty: el.dataset.cdiff });
     else if (el.dataset.preset) send('room:settings', { free: FREE_PRESETS[el.dataset.preset] });

@@ -8,6 +8,8 @@ import { getPref, setPref } from './prefs.js';
 import { LEVELS } from '/shared/levels.js';
 import { getLang } from './i18n.js';
 import { esc } from './dom.js';
+import { moduleName } from './i18n.js';
+import { confirmDialog } from './dialog.js';
 import { opName, livesHTML, modifiersHTML } from './campaign-ui.js';
 import { placeName } from '/shared/campaign.js';
 import { MODIFIERS, DIFFICULTIES } from '/shared/campaign.js';
@@ -20,7 +22,8 @@ export function levelChip(init) {
     const diff = c.difficulty && c.difficulty !== 'normal' ? `${DIFFICULTIES[c.difficulty]?.icon || ''} ` : '';
     return `<span class="level-chip">🎯 ${diff}${t('campaignStage')} ${c.stage}/${c.total} · ${livesHTML(c.lives, c.maxLives)}${mods ? ` · ${mods}` : ''}</span>`;
   }
-  if (init.solo) return `<span class="level-chip">👤 ${t('modeSolo')} · ${t('preset_' + init.soloDifficulty)}</span>`;
+  if (init.practice) return `<span class="level-chip">🧪 ${t('modePractice')} · ${esc(moduleName(init.practiceType))}</span>`;
+  if (init.solo && init.soloDifficulty) return `<span class="level-chip">👤 ${t('modeSolo')} · ${t('preset_' + init.soloDifficulty)}</span>`;
   if (!init.levelId) return init.mode === 'free' ? `<span class="level-chip">🎲 ${t('modeFree')}</span>` : '';
   const i = LEVELS.findIndex((l) => l.id === init.levelId);
   return `<span class="level-chip">🏁 ${t('levelShort')} ${i + 1}/${LEVELS.length} · ${esc(LEVELS[i]?.name[getLang()] || '')}</span>`;
@@ -33,13 +36,24 @@ export function campaignIntroHTML(init) {
   return `<div class="cd-brief"><div class="cd-op">${opName(c.seed)}</div><div class="cd-stage">${t('campaignStage')} ${c.stage}/${c.total} · ${esc(placeName(c.place, getLang()))}</div><div class="cd-mods">${modifiersHTML(c.modifiers)}</div></div>`;
 }
 
-export function barControls(isHost, { paused = false } = {}) {
+/** Oda sahibine özel düğmeler; sahip oyun sırasında değişirse yeniden çizilir */
+const hostControls = (isHost, { paused = false, practice = false } = {}) =>
+  isHost
+    ? `<button class="btn btn-small" data-ctl="pause" data-paused="${paused ? 1 : 0}">${paused ? '▶ ' + t('resume') : '⏸ ' + t('pause')}</button>
+    <button class="btn btn-small btn-ghost" data-ctl="abort" data-practice="${practice ? 1 : 0}">${t(practice ? 'practiceEnd' : 'abort')}</button>`
+    : '';
+
+export function setHostControls(root, isHost, opts) {
+  const box = root.querySelector('[data-hostctl]');
+  if (box) box.innerHTML = hostControls(isHost, opts);
+}
+
+export function barControls(isHost, opts = {}) {
   return `
     <button class="icon-btn" data-ctl="sound" title="${t('sound')}" aria-label="${t('sound')}">${sound.muted ? '🔇' : '🔊'}</button>
     <button class="icon-btn ${sound.musicOn ? '' : 'off'}" data-ctl="music" title="${t('music')}" aria-label="${t('music')}">🎵</button>
     <button class="icon-btn" data-ui="settings" title="${t('settingsTitle')}" aria-label="${t('settingsTitle')}">⚙</button>
-    ${isHost ? `<button class="btn btn-small" data-ctl="pause" data-paused="${paused ? 1 : 0}">${paused ? '▶ ' + t('resume') : '⏸ ' + t('pause')}</button>` : ''}
-    ${isHost ? `<button class="btn btn-small btn-ghost" data-ctl="abort">${t('abort')}</button>` : ''}`;
+    <span class="host-ctl" data-hostctl>${hostControls(isHost, opts)}</span>`;
 }
 
 /** true dönerse kontrol işlendi */
@@ -59,7 +73,8 @@ export function handleBarControl(ctl, btn) {
     return true;
   }
   if (ctl === 'abort') {
-    if (confirm(t('abortConfirm'))) socket.emit('game:abort');
+    if (btn.dataset.practice === '1') socket.emit('game:abort');
+    else confirmDialog(t('abortConfirm'), { ok: t('abort'), danger: true }).then((yes) => yes && socket.emit('game:abort'));
     return true;
   }
   return false;
@@ -69,11 +84,37 @@ export function setPauseButton(root, paused) {
   const b = root.querySelector('[data-ctl=pause]');
   if (!b) return;
   b.dataset.paused = paused ? '1' : '0';
+  if (!paused) b.disabled = false;
   b.textContent = paused ? '▶ ' + t('resume') : '⏸ ' + t('pause');
 }
 
 export function pauseOverlayHTML() {
-  return `<div class="pause-overlay" id="pauseOverlay"><div class="pause-card"><div class="pause-icon">⏸</div><h2>${t('pausedTitle')}</h2><p>${t('pausedText')}</p></div></div>`;
+  return `<div class="pause-overlay" id="pauseOverlay"><div class="pause-card" id="pauseCard" role="status"></div></div>`;
+}
+
+/**
+ * Duraklatma ekranının içeriği. İmhacının bağlantısı koptuysa kimi beklediğimizi söyler ve
+ * oda sahibine bombayı başka bir oyuncuya verme düğmelerini gösterir.
+ */
+export function renderPauseCard(root, { reason, room, me }) {
+  const card = root.querySelector('#pauseCard');
+  if (!card) return;
+  const away = reason === 'defuser';
+  // İmhacı yokken "Devam" işe yaramaz; dönene ya da bomba devredilene kadar kapalı
+  const pauseBtn = root.querySelector('[data-ctl="pause"]');
+  if (pauseBtn) pauseBtn.disabled = away;
+  const defuser = room?.players.find((p) => p.id === room.defuserId);
+  let body = `<p>${t('pausedText')}</p>`;
+  if (away) {
+    const others = (room?.players || []).filter((p) => p.connected && p.id !== room.defuserId);
+    body = `<p>${t('defuserAway', { name: esc(defuser?.name || '?') })}</p>`;
+    if (room?.hostId === me)
+      body += `<p>${t('takeoverHint')}</p><div class="takeover">${others
+        .map((p) => `<button class="btn" data-ui="takeover" data-player="${p.id}">💣 ${esc(p.name)}</button>`)
+        .join('')}</div>`;
+    else body += `<p>${t('takeoverWait')}</p>`;
+  }
+  card.innerHTML = `<div class="pause-icon">${away ? '📡' : '⏸'}</div><h2>${t(away ? 'defuserAwayTitle' : 'pausedTitle')}</h2>${body}`;
 }
 
 // --- Ayarlar penceresi ---
@@ -108,6 +149,7 @@ export function settingsHTML() {
       </div>
       <div class="field-label">${t('shortcuts')}</div>
       <ul class="keys">
+        <li><kbd>Tab</kbd> ${t('keyTab')}</li>
         <li><kbd>Space</kbd> / <kbd>F</kbd> ${t('keyFlip')}</li>
         <li><kbd>E</kbd> ${t('keyEdges')}</li>
         <li><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> ${t('keyArrows')}</li>

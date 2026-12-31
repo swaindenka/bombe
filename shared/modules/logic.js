@@ -18,6 +18,9 @@ export function gateOut(g, a, b) {
   return g.inverted ? !v : v;
 }
 
+/** Lambanın istediği sonucu veren en çok bu kadar dizilim olabilir */
+export const MAX_SOLUTIONS = 2;
+
 /** Devrenin çıkışı. inputs = [A, B, C] (true = yukarı/açık) */
 export function circuitOutput(gates, inputs) {
   const [a, b, c] = inputs;
@@ -39,9 +42,10 @@ export default {
     for (;;) {
       const gates = [0, 1, 2].map(() => ({ shape: rng.pick(GATE_SHAPES), inverted: rng.chance(0.4) }));
       const ones = ALL_INPUTS.filter((inp) => circuitOutput(gates, inp)).length;
-      if (ones === 0 || ones === 8) continue;
-      // Az sayıda doğru dizilimi olan sonucu iste: tahminle çözmek zorlaşsın
-      const lamp = ones < 4 ? 'green' : ones > 4 ? 'red' : rng.pick(['green', 'red']);
+      // 8 dizilimden en çok 2'si doğru olsun: rastgele denemek en iyi ihtimalle dörtte bir tutar
+      const few = Math.min(ones, 8 - ones);
+      if (few < 1 || few > MAX_SOLUTIONS) continue;
+      const lamp = ones < 4 ? 'green' : 'red';
       const wrong = ALL_INPUTS.filter((inp) => circuitOutput(gates, inp) !== (lamp === 'green'));
       return { gates, lamp, inputs: rng.pick(wrong).slice() };
     }

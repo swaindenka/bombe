@@ -1,4 +1,5 @@
 import { cb } from './cb.js';
+import { aria, say } from './a11y.js';
 
 const ROWS = [
   [7, 8, 9],
@@ -13,7 +14,7 @@ export default {
       .map((f) => {
         const c = call(f);
         const lamp = c ? (c.red ? 'red' : 'white') : '';
-        return `<button class="plate-btn el-btn ${f === v.floor ? 'here' : ''}" data-act='{"press":${f}}'><i class="el-lamp ${lamp}"></i>${c?.red ? cb('red', 'el-cb') : ''}${f}</button>`;
+        return `<button class="plate-btn el-btn ${f === v.floor ? 'here' : ''}" data-act='{"press":${f}}' ${aria(`${f}${c ? (c.red ? say(', kırmızı çağrı', ', red call') : say(', beyaz çağrı', ', white call')) : ''}`)}><i class="el-lamp ${lamp}"></i>${c?.red ? cb('red', 'el-cb') : ''}${f}</button>`;
       })
       .join('');
     return `

@@ -2,11 +2,11 @@ import { HOMOPHONES } from '/shared/words.js';
 import { ident, needs, steps, example, warn, mark } from './common.js';
 
 // Harf harf okunuş: Türkçede karışan harfleri açıkça adlandır
-const SPECIAL_TR = { İ: 'noktalı İ', I: 'noktasız I', Â: 'şapkalı Â', Ş: 'Ş' };
+const SPECIAL_TR = { İ: 'noktalı İ', I: 'noktasız I', Â: 'şapkalı Â', Ş: 'çengelli Ş', Ç: 'çengelli Ç', Ö: 'noktalı Ö', Ü: 'noktalı Ü' };
 function spell(word, L) {
   return word
     .split('')
-    .map((c) => (L === 'tr' && SPECIAL_TR[c] && c !== 'Ş' ? `<mark>${SPECIAL_TR[c]}</mark>` : c))
+    .map((c) => (L === 'tr' && SPECIAL_TR[c] ? `<mark>${SPECIAL_TR[c]}</mark>` : c))
     .join(' · ');
 }
 
@@ -23,7 +23,7 @@ export default (L, CL) => {
     ${steps(
       tr
         ? [
-            `İmhacı ekrandaki kelimeyi ${mark('harf harf')} hecelesin; İ / I / Â gibi işaretleri ayrıca söylesin.`,
+            `İmhacı ekrandaki kelimeyi ${mark('harf harf')} hecelesin; İ / I / Â / Ö / Ü / Ç / Ş gibi işaretli harfleri ayrıca söylesin.`,
             `Kelimeyi tabloda bulun ve karşısındaki ${mark('Bas')} kelimesini aynı şekilde harf harf söyleyin.`,
             'Modül <b>3 aşamadır</b>; her aşamada yeni bir kelime gelir.',
           ]

@@ -1,3 +1,4 @@
+import { dirLabel } from './a11y.js';
 import { COLOR_HEX } from '/shared/colors.js';
 import { cb } from './cb.js';
 
@@ -6,7 +7,7 @@ const ROT = { N: 0, E: 90, S: 180, W: 270 };
 export default {
   render(v) {
     const stage = [1, 2, 3, 4].map((i) => `<span class="${i < v.stage ? 'on' : ''}"></span>`).join('');
-    const btn = (d, cls, ch) => `<button class="plate-btn ar-btn ${cls}" data-act='{"press":"${d}"}' aria-label="${d}">${ch}</button>`;
+    const btn = (d, cls, ch) => `<button class="plate-btn ar-btn ${cls}" data-act='{"press":"${d}"}' ${dirLabel(d)}>${ch}</button>`;
     return `
       <div class="leds-row ar-stage">${stage}</div>
       <div class="ar-display">

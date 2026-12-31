@@ -1,13 +1,14 @@
 // Hazır seviyeler ve serbest mod sınırları.
 // Seviyeler modülleri kademeli tanıtır: her seviyenin "yeni" modülleri önceki seviyelerde görülmemiş olanlardır.
 
-import { REGULAR_TYPES, STANDARD_TYPES, NEEDY_TYPES, TIERS, NEEDY_TIERS } from './modules/index.js';
+import { REGULAR_TYPES, STANDARD_TYPES, NEEDY_TYPES, ALL_TYPES, TIERS, NEEDY_TIERS } from './modules/index.js';
 
 const T1 = TIERS[1];
 const ALL = REGULAR_TYPES;
 const N1 = NEEDY_TIERS[1];
 const NALL = NEEDY_TYPES;
-// Her seviye en fazla 2–3 yeni şey tanıtır; süre/modül oranı seviye ilerledikçe ~100 sn'den ~55 sn'ye iner
+// Her seviye en fazla 2–3 yeni şey tanıtır; süre/modül oranı seviye ilerledikçe ~100 sn'den ~62 sn'ye iner.
+// heavy: bombadaki ağır bulmaca sayısı (HEAVY_TYPES). Sabit olduğu için aynı seviyenin bombaları denk olur.
 const L3 = [...T1, 'maze', 'scale'];
 const L4 = [...L3, 'patch'];
 const L5 = [...L4, 'elevator', 'stroop'];
@@ -29,10 +30,10 @@ export const LEVELS = [
   { id: 'l6', name: { tr: 'Sıcak Masa', en: 'Hot Desk' }, regular: 5, needy: 1, time: 360, strikes: 3, pool: L6, needyPool: N1, events: false },
   { id: 'l7', name: { tr: 'Gece Vardiyası', en: 'Night Shift' }, regular: 6, needy: 1, time: 390, strikes: 3, pool: L7, needyPool: [...N1, 'radio'], events: true },
   { id: 'l8', name: { tr: 'Devre Arası', en: 'Short Circuit' }, regular: 6, needy: 1, time: 390, strikes: 3, pool: L8, needyPool: [...N1, 'radio', 'verify'], events: true },
-  { id: 'l9', name: { tr: 'Kalabalık Panel', en: 'Crowded Panel' }, regular: 7, needy: 2, time: 420, strikes: 3, pool: L9, needyPool: NALL, events: true },
-  { id: 'l10', name: { tr: 'Çift Taraflı', en: 'Double Sided' }, regular: 8, needy: 2, time: 450, strikes: 3, pool: L10, needyPool: NALL, events: true },
-  { id: 'l11', name: { tr: 'Kırmızı Alarm', en: 'Red Alert' }, regular: 9, needy: 2, time: 495, strikes: 2, pool: L11, needyPool: NALL, events: true },
-  { id: 'l12', name: { tr: 'Son Durak', en: 'Last Stop' }, regular: 9, needy: 2, time: 495, strikes: 2, pool: ALL, needyPool: NALL, events: true },
+  { id: 'l9', name: { tr: 'Kalabalık Panel', en: 'Crowded Panel' }, regular: 7, needy: 2, heavy: 2, time: 455, strikes: 3, pool: L9, needyPool: NALL, events: true },
+  { id: 'l10', name: { tr: 'Çift Taraflı', en: 'Double Sided' }, regular: 8, needy: 2, heavy: 2, time: 500, strikes: 3, pool: L10, needyPool: NALL, events: true },
+  { id: 'l11', name: { tr: 'Kırmızı Alarm', en: 'Red Alert' }, regular: 9, needy: 2, heavy: 3, time: 560, strikes: 2, pool: L11, needyPool: NALL, events: true },
+  { id: 'l12', name: { tr: 'Son Durak', en: 'Last Stop' }, regular: 9, needy: 2, heavy: 4, time: 560, strikes: 2, pool: ALL, needyPool: NALL, events: true },
 ];
 
 // Her seviyenin ilk kez tanıttığı modüller
@@ -54,9 +55,9 @@ export const FREE_LIMITS = {
 // Serbest mod için hazır zorluk ayarları (lobi düğmeleri doldurur; oda sahibi sonra değiştirebilir)
 export const FREE_PRESETS = {
   easy: { time: 420, regular: 4, needy: 0, strikes: 4, events: false, pool: [...TIERS[1], ...TIERS[2]], needyPool: NEEDY_TIERS[1] },
-  normal: { time: 360, regular: 6, needy: 1, strikes: 3, events: true, pool: STANDARD_TYPES, needyPool: NEEDY_TYPES },
-  hard: { time: 390, regular: 8, needy: 2, strikes: 2, events: true, pool: STANDARD_TYPES, needyPool: NEEDY_TYPES },
-  expert: { time: 420, regular: 10, needy: 1, strikes: 1, events: true, pool: REGULAR_TYPES, needyPool: NEEDY_TYPES },
+  normal: { time: 390, regular: 6, needy: 1, strikes: 3, events: true, pool: STANDARD_TYPES, needyPool: NEEDY_TYPES },
+  hard: { time: 480, regular: 8, needy: 2, strikes: 2, events: true, pool: STANDARD_TYPES, needyPool: NEEDY_TYPES },
+  expert: { time: 600, regular: 10, needy: 1, strikes: 1, events: true, pool: REGULAR_TYPES, needyPool: NEEDY_TYPES },
 };
 export const PRESET_IDS = Object.keys(FREE_PRESETS);
 
@@ -66,10 +67,24 @@ export const SOLO_PRESETS = {
   easy: { time: 480, regular: 4, needy: 0, strikes: 4, events: false, pool: [...TIERS[1], ...TIERS[2]], needyPool: [] },
   normal: { time: 540, regular: 5, needy: 1, strikes: 3, events: false, pool: STANDARD_TYPES, needyPool: NEEDY_TIERS[1] },
   hard: { time: 600, regular: 7, needy: 1, strikes: 3, events: true, pool: STANDARD_TYPES, needyPool: NEEDY_TYPES },
-  expert: { time: 600, regular: 9, needy: 2, strikes: 2, events: true, pool: REGULAR_TYPES, needyPool: NEEDY_TYPES },
+  expert: { time: 720, regular: 9, needy: 2, strikes: 2, events: true, pool: REGULAR_TYPES, needyPool: NEEDY_TYPES },
 };
 export const SOLO_IDS = Object.keys(SOLO_PRESETS);
 export const soloRecordId = (id) => `solo-${SOLO_PRESETS[id] ? id : 'normal'}`;
+
+// ALIŞTIRMA: tek modül, ard arda yeni sorular. Kılavuz yanda açıktır, hata bombayı patlatmaz.
+export const PRACTICE_TIME = 3599; // sayaç dört haneli kalsın (59:59)
+export function practiceConfig(type) {
+  const id = ALL_TYPES.includes(type) ? type : 'wires';
+  const needy = NEEDY_TYPES.includes(id);
+  return {
+    levelId: null, practice: true, practiceType: id, solo: true, introduces: [], events: false,
+    time: PRACTICE_TIME, strikes: 1, regular: needy ? 0 : 1, needy: needy ? 1 : 0, pool: needy ? [] : [id], needyPool: needy ? [id] : [],
+  };
+}
+
+/** Serbest ve tek kişilik modda ağır bulmaca üst sınırı: modüllerin en çok %40'ı */
+export const heavyLimit = (regular) => Math.max(1, Math.floor(regular * 0.4));
 
 export const DEFAULT_FREE = {
   time: 300,
@@ -121,15 +136,17 @@ export function bombConfig(settings) {
       needyPool: lv.needyPool,
       events: lv.events,
       introduces: lv.introduces,
+      heavy: lv.heavy,
     };
   }
+  if (settings.mode === 'practice') return practiceConfig(settings.practiceType);
   if (settings.mode === 'solo') {
     const id = SOLO_PRESETS[settings.soloDifficulty] ? settings.soloDifficulty : 'normal';
     const p = SOLO_PRESETS[id];
-    return { levelId: null, recordId: soloRecordId(id), solo: true, soloDifficulty: id, introduces: [], ...p, pool: p.pool.slice(), needyPool: p.needyPool.slice() };
+    return { levelId: null, recordId: soloRecordId(id), solo: true, soloDifficulty: id, introduces: [], heavyMax: heavyLimit(p.regular), ...p, pool: p.pool.slice(), needyPool: p.needyPool.slice() };
   }
   const f = sanitizeFree(settings.free);
-  return { levelId: null, introduces: [], ...f };
+  return { levelId: null, introduces: [], heavyMax: heavyLimit(f.regular), ...f };
 }
 
 /** Basit puan: imha edilirse süre ve hatasızlık ödüllendirilir */

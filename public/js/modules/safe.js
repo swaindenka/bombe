@@ -1,3 +1,4 @@
+import { aria, say } from './a11y.js';
 import { COLOR_HEX } from '/shared/colors.js';
 import { bombText } from '../i18n.js';
 import { cb } from './cb.js';
@@ -12,8 +13,8 @@ export default {
       <div class="sf-display"><span class="sf-lamp" style="--c:${COLOR_HEX[v.lamp]}"></span>${cb(v.lamp)}<span class="sf-num">${v.number}</span></div>
       <div class="sf-dial-wrap"><div class="sf-pointer"></div><div class="sf-dial" style="--rot:${-v.dial * 36}deg">${nums}<div class="sf-knob"></div></div></div>
       <div class="sf-progress">${leds}</div>
-      <button class="plate-btn sf-rot l" data-act='{"rotate":-1}' aria-label="-1">◀</button>
-      <button class="plate-btn sf-rot r" data-act='{"rotate":1}' aria-label="+1">▶</button>
+      <button class="plate-btn sf-rot l" data-act='{"rotate":-1}' ${aria(say('bir azalt', 'one down'))}>◀</button>
+      <button class="plate-btn sf-rot r" data-act='{"rotate":1}' ${aria(say('bir artır', 'one up'))}>▶</button>
       <button class="plate-btn sf-enter" data-act='{"enter":true}'>${bombText(ctx.lang, 'enter')}</button>`;
   },
   update(el, v, prev) {

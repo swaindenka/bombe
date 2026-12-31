@@ -19,7 +19,7 @@ import { gaugeAnswer } from '../shared/modules/gauges.js';
 import { arrowAnswer } from '../shared/modules/arrows.js';
 import { patchTarget, PATCH_TABLE } from '../shared/modules/patch.js';
 import { RADIO_CALLSIGNS } from '../shared/modules/radio.js';
-import { HOMOPHONES, CIPHER_WORDS } from '../shared/words.js';
+import { HOMOPHONES, HOMOPHONE_GROUPS, CIPHER_WORDS, CIPHER_CHANNELS } from '../shared/words.js';
 import { LEVELS } from '../shared/levels.js';
 
 const SEEDS = Array.from({ length: 300 }, (_, i) => 1000 + i * 7919);
@@ -316,18 +316,21 @@ test('şifre çözücü modülü: her bombada çözülebilir, belirsizlik yok, y
       assert.match(s.code, /^[A-Z]{5}$/);
       assert.equal(s.options.length, 4);
       assert.equal(new Set(s.options).size, 4, 'düğmeler farklı');
-      assert.ok(s.options.every((w) => list.includes(w)), 'düğmeler listeden');
-      // Kılavuz yolu: kaydırmayı bul, çöz → seçeneklerden tam biri eşleşir
+      assert.ok(s.options.every((n) => CIPHER_CHANNELS.includes(n)), 'düğmeler kanal numarası');
+      // Kılavuz yolu: kaydırmayı bul, çöz, listeden kanalını oku → düğmelerden tam biri eşleşir
       const decoded = decode(s.code, cipherShift(e));
-      assert.equal(s.options.filter((w) => w === decoded).length, 1);
-      // Yanlış kaydırma listede olmayan ya da yanlış bir kelime verir; kendi kendini kontrol mümkün
-      for (const k of CIPHER_SHIFTS) if (k !== cipherShift(e)) assert.notEqual(decode(s.code, k), s.word);
+      const channel = CIPHER_CHANNELS[list.indexOf(decoded)];
+      assert.equal(s.options.filter((n) => n === channel).length, 1);
+      // Yanlış kaydırma listede olmayan bir kelime verir; uzman kendini kontrol edebilir
+      for (const k of CIPHER_SHIFTS) if (k !== cipherShift(e)) assert.ok(!list.includes(decode(s.code, k)));
+      // Görünümde kelime yok: harf aralıklarını düğmelerle karşılaştırıp kılavuzsuz çözülemez
+      assert.ok(def.view(s).options.every((o) => typeof o === 'number'));
       // Yanlış düğme: hata, kod ve seçenekler aynı kalır
       const before = JSON.stringify(def.view(s));
-      const wrong = s.options.findIndex((w) => w !== s.word);
+      const wrong = s.options.findIndex((n) => n !== channel);
       assert.deepEqual(def.action(s, { press: wrong }), { strike: true });
       assert.equal(JSON.stringify(def.view(s)), before);
-      assert.deepEqual(def.action(s, { press: s.options.indexOf(decoded) }), { solved: true });
+      assert.deepEqual(def.action(s, { press: s.options.indexOf(channel) }), { solved: true });
       // Görünüm cevabı ayrı bir alan olarak sızdırmaz
       assert.deepEqual(Object.keys(def.view(s)).sort(), ['code', 'options']);
     }
@@ -348,14 +351,15 @@ test('mantık kapıları: kapı kuralları, çözülebilirlik ve yanlış TEST',
   assert.equal(gateOut({ shape: 'diamond' }, T, F), T);
   assert.equal(gateOut({ shape: 'diamond' }, T, T), F);
   assert.equal(gateOut({ shape: 'circle', inverted: true }, T, T), F);
-  // Kılavuz örneği: beyaz daire, turuncu üçgen, beyaz elmas; A↑ B↑ C↓ → açık
-  const ex = [{ shape: 'circle' }, { shape: 'triangle', inverted: true }, { shape: 'diamond' }];
-  assert.equal(circuitOutput(ex, [T, T, F]), T);
+  // Kılavuz örneği: beyaz üçgen, turuncu üçgen, beyaz daire, yeşil çerçeve → tek doğru dizilim A↑ B↓ C↓
+  const ex = [{ shape: 'triangle' }, { shape: 'triangle', inverted: true }, { shape: 'circle' }];
+  assert.equal(circuitOutput(ex, [T, F, F]), T);
+  assert.deepEqual(logicSolutions(ex, 'green'), [[T, F, F]]);
   for (const seed of SEEDS) {
     const rng = createRng(seed);
     const s = MODULES.logic.generate(rng);
     const sols = logicSolutions(s.gates, s.lamp);
-    assert.ok(sols.length >= 1 && sols.length <= 4, 'az ama en az bir çözüm');
+    assert.ok(sols.length >= 1 && sols.length <= 2, 'en çok iki çözüm: tahminle %25ten fazla tutmaz');
     assert.ok(!sols.some((w) => w.every((v, k) => v === s.inputs[k])), 'başlangıç dizilimi çözüm olmamalı');
     assert.ok(ALL_INPUTS.length === 8);
     // Yanlış TEST: hata, anahtarlar aynı kalır
@@ -849,4 +853,60 @@ test('bozuk hamleler hiçbir modülde hata fırlatmaz ve durumu sayı dışı de
       if (type === 'twinmaze') assert.ok(s.pos.every((p) => Number.isInteger(p.x) && Number.isInteger(p.y)));
     }
   }
+});
+
+// --- Sürüm 4: denge ---
+
+test('ağır bulmacalar: seviyede sabit, kampanyada artan sayıda; süre modüllerin ağırlığına göre', async () => {
+  const { Game } = await import('../server/game.js');
+  const { bombConfig, FREE_PRESETS } = await import('../shared/levels.js');
+  const { campaignStage, stageSlack, CAMPAIGN_STAGES } = await import('../shared/campaign.js');
+  const { HEAVY_TYPES, EFFORT, TIERS, effortOf } = await import('../shared/modules/index.js');
+  for (const t of REGULAR_TYPES) assert.ok(EFFORT[t] > 0, `${t} için tahmini süre yok`);
+  const heavy = (types) => types.filter((t) => HEAVY_TYPES.includes(t)).length;
+  const typesOf = (config, seed) => new Game({ config, seed }).regularModules.map((m) => m.type);
+  for (const lv of LEVELS) for (let s = 1; s <= 25; s++) assert.equal(heavy(typesOf(bombConfig({ mode: 'level', levelId: lv.id }), s)), lv.heavy || 0, lv.id);
+
+  let prev = null;
+  for (let s = 1; s <= CAMPAIGN_STAGES; s++) {
+    let load = 0;
+    let effort = 0;
+    for (let k = 0; k < 80; k++) {
+      const c = campaignStage(k * 7919 + 5, s);
+      const types = typesOf(c, k + 1);
+      assert.deepEqual([...types].sort(), [...c.pool].sort(), 'süre tam olarak bombadaki modüllere göre hesaplanır');
+      assert.ok(heavy(types) <= 4, `bölüm ${s}: ${heavy(types)} ağır bulmaca`);
+      if (s === CAMPAIGN_STAGES) assert.ok(TIERS[4].every((t) => types.includes(t)), 'finalde uzman kademesinin ikisi de var');
+      load += heavy(types);
+      effort += effortOf(types, c.needy);
+    }
+    if (prev) {
+      assert.ok(load >= prev.load, `bölüm ${s} ağır bulmaca sayısı azalmaz`);
+      assert.ok(stageSlack(s) < stageSlack(s - 1));
+    }
+    prev = { load, effort };
+  }
+  // Serbest modda en çok %40; yalnızca ağır modül seçildiyse sınır engel olmaz
+  const free = (f) => bombConfig({ mode: 'free', free: f });
+  for (let s = 1; s <= 40; s++) assert.ok(heavy(typesOf(free(FREE_PRESETS.hard), s)) <= 3);
+  assert.equal(typesOf(free({ ...FREE_PRESETS.hard, regular: 4, pool: ['nonogram', 'circuit', 'gears', 'lights'] }), 1).length, 4);
+});
+
+test('sesteş: benzer kelime grupları listeyi tam kapsar, düğmelerde hedefin benzeri bulunur', () => {
+  for (const lang of ['tr', 'en']) {
+    const words = HOMOPHONES[lang].map((p) => p[0]);
+    const grouped = HOMOPHONE_GROUPS[lang].flat();
+    assert.deepEqual([...grouped].sort(), [...words].sort());
+    assert.ok(HOMOPHONE_GROUPS[lang].every((g) => g.length >= 2));
+    assert.ok(words.length >= 24);
+    for (const seed of SEEDS) {
+      const s = MODULES.homophones.generate(createRng(seed), null, lang).current;
+      const group = HOMOPHONE_GROUPS[lang].find((g) => g.includes(s.target));
+      assert.equal(new Set(s.buttons).size, 4);
+      assert.ok(s.buttons.filter((w) => group.includes(w)).length >= 2);
+    }
+    assert.equal(CIPHER_CHANNELS.length, CIPHER_WORDS[lang].length);
+    assert.equal(new Set(CIPHER_WORDS[lang]).size, CIPHER_WORDS[lang].length);
+  }
+  assert.equal(new Set(CIPHER_CHANNELS).size, CIPHER_CHANNELS.length);
 });

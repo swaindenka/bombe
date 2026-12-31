@@ -1,3 +1,5 @@
+import { dirLabel } from './a11y.js';
+
 const SIZE = 6;
 
 export default {
@@ -11,7 +13,7 @@ export default {
         cells += `<span class="mz-cell">${goal ? '<i class="mz-goal"></i>' : ''}${me ? '<i class="mz-me"></i>' : ''}</span>`;
       }
     }
-    const arrow = (d, cls, ch) => `<button class="mz-arrow ${cls}" data-act='{"move":"${d}"}' aria-label="${d}">${ch}</button>`;
+    const arrow = (d, cls, ch) => `<button class="mz-arrow ${cls}" data-act='{"move":"${d}"}' ${dirLabel(d)}>${ch}</button>`;
     return `
       <div class="mz-leds">${leds}</div>
       <div class="mz-grid">${cells}</div>

@@ -46,7 +46,7 @@ export function nextAction(type, s, e) {
     case 'gauges':
       return { press: gaugeAnswer(s.values, e) };
     case 'cipher':
-      return { press: s.options.indexOf(s.word) };
+      return { press: s.options.indexOf(s.answer) };
     case 'homophones':
       return { press: s.current.buttons.indexOf(s.current.target) };
     case 'scale': {

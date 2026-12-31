@@ -2,6 +2,7 @@ import { COLOR_HEX } from '/shared/colors.js';
 import { CODE_TRIES } from '/shared/modules/codebreaker.js';
 import { bombText } from '../i18n.js';
 import { cb, cbText } from './cb.js';
+import { aria, say, colorLabel } from './a11y.js';
 
 const dot = (c) => `<i class="ck-dot" style="background:${COLOR_HEX[c]}"><b class="cb">${cbText(c)}</b></i>`;
 
@@ -15,7 +16,7 @@ export default {
     const slots = v.guess
       .map(
         (c, i) =>
-          `<button class="ck-slot ${c ? '' : 'none'}" style="${c ? `--c:${COLOR_HEX[c]}` : ''}" data-act='{"cycle":${i}}' aria-label="${i + 1}">${c ? cb(c, 'cb-center') : ''}</button>`
+          `<button class="ck-slot ${c ? '' : 'none'}" style="${c ? `--c:${COLOR_HEX[c]}` : ''}" data-act='{"cycle":${i}}' ${aria(`${i + 1}: ${c ? colorLabel(c) : say('boş', 'empty')}`)}>${c ? cb(c, 'cb-center') : ''}</button>`
       )
       .join('');
     return `

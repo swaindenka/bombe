@@ -5,7 +5,7 @@ import { t, bombText, moduleName } from './i18n.js';
 import { esc, formatTime, toast } from './dom.js';
 import { sound } from './audio.js';
 import { socket } from './net.js';
-import { barControls, handleBarControl, countdownOverlay, pauseOverlayHTML, setPauseButton, levelChip, campaignIntroHTML } from './ui.js';
+import { barControls, setHostControls, handleBarControl, countdownOverlay, pauseOverlayHTML, renderPauseCard, setPauseButton, levelChip, campaignIntroHTML } from './ui.js';
 import { reportError } from './errors.js';
 import { manualHTML, bindManual } from './manual.js';
 
@@ -40,11 +40,18 @@ const KEY_ACTIONS = {
 };
 
 export class DefuserView {
-  constructor(root, init, { timer, isHost }) {
+  constructor(root, init, { timer, room, me, tutorial = false }) {
     this.root = root;
     this.init = init;
     this.timer = timer;
-    this.isHost = isHost;
+    this.room = room;
+    this.me = me;
+    this.isHost = room?.hostId === me;
+    this.practice = !!init.practice;
+    this.tutorial = tutorial; // eğitimde sayfayı oyuncu kendisi bulur
+    this.practiceSolved = init.practiceSolved || 0;
+    this.kbdNav = false; // Tab ile gezinme: Boşluk/Enter odaktaki düğmeye basar
+    this.onProgress = null; // eğitim adımları dinler
     this.lang = init.lang;
     this.mods = new Map(init.modules.map((m) => [m.id, { ...m, at: performance.now() }]));
     this.strikes = init.timer.strikes;
@@ -63,12 +70,17 @@ export class DefuserView {
     this.solo = !!init.solo;
 
     this.render();
-    if (this.solo) this.disposeManual = bindManual(this.$('#soloManual'));
+    if (this.solo) {
+      const wrap = this.$('#soloManual');
+      wrap.addEventListener('manual:page', (e) => this.onProgress?.(`page:${e.detail}`));
+      this.disposeManual = bindManual(wrap);
+      if (this.practice) this.showPracticePage();
+    }
     this.mountAll();
     this.bind();
     this.fit();
     sound.setStrikes(this.strikes);
-    if (this.paused) this.onPaused({ paused: true }, true);
+    if (this.paused) this.onPaused({ paused: true, reason: init.timer.pauseReason }, true);
     this.frame = this.frame.bind(this);
     this.raf = requestAnimationFrame(this.frame);
     this.stopCountdown = countdownOverlay(this.$('#countdown'), init.startsInMs, () => {
@@ -87,8 +99,8 @@ export class DefuserView {
     this.root.innerHTML = `
       <div class="game game-defuser">
         <header class="game-bar">
-          <div class="bar-left"><span class="role-badge r-defuser">💣 ${t('youAreDefuser')}</span>${levelChip(this.init)}<span class="bar-note">${t(this.solo ? 'soloNote' : 'noPeeking')}</span></div>
-          <div class="bar-right">${barControls(this.isHost, { paused: this.paused })}</div>
+          <div class="bar-left"><span class="role-badge r-defuser">💣 ${t('youAreDefuser')}</span>${levelChip(this.init)}<span class="bar-note">${t(this.practice ? 'practiceNote' : this.solo ? 'soloNote' : 'noPeeking')}</span></div>
+          <div class="bar-right">${barControls(this.isHost, { paused: this.paused, practice: this.practice })}</div>
         </header>
         <div class="solo-row ${this.solo ? 'with-manual' : ''} ${this.solo && window.innerWidth < 760 ? 'manual-closed' : ''}" id="soloRow">
         <main class="stage" id="stage">
@@ -96,9 +108,9 @@ export class DefuserView {
             <div class="bomb-view show-front" id="bombView">
               <div class="bomb" id="bomb" data-face="front">
                 <div class="face front">${this.faceHTML(0)}</div>
-                <div class="face back">${this.faceHTML(1)}</div>
+                <div class="face back" inert>${this.faceHTML(1)}</div>
               </div>
-              <div class="edges" id="edges">${this.edgesHTML()}</div>
+              <div class="edges" id="edges" inert>${this.edgesHTML()}</div>
             </div>
           </div>
         </main>
@@ -110,6 +122,7 @@ export class DefuserView {
           <span class="face-label" id="faceLabel">${t('front')}</span>
           <button class="btn" data-ctl="edges">▣ ${t('edges')}</button>
           ${this.solo ? `<button class="btn" data-ctl="manual">📖 ${t('manual')} <kbd>M</kbd></button>` : ''}
+          ${this.practice ? `<button class="btn" data-ctl="next">⏭ ${t('practiceNext')}</button>` : ''}
           <span class="hint">${t('keysHint')}</span>
         </footer>
         <div class="fx-flash" id="fxFlash"></div>
@@ -135,7 +148,7 @@ export class DefuserView {
 
   moduleHTML(m) {
     return `
-      <div class="module m-${m.type} ${m.needy ? 'needy' : ''} ${m.solved ? 'solved' : ''} ${m.needy && m.view.active ? 'needy-on' : ''}" data-id="${m.id}">
+      <div class="module m-${m.type} ${m.needy ? 'needy' : ''} ${m.solved ? 'solved' : ''} ${m.needy && m.view.active ? 'needy-on' : ''}" data-id="${m.id}" role="group" aria-label="${esc(this.moduleLabel(m))}">
         ${screws()}
         <span class="mod-led"></span>
         ${m.needy ? `<span class="needy-timer lcd" data-needy="${m.id}">--</span>` : ''}
@@ -143,6 +156,12 @@ export class DefuserView {
         ${this.init.showModuleNames ? `<span class="mod-name">${esc(moduleName(m.type, this.lang))}</span>` : ''}
         <div class="solved-stamp" aria-hidden="true">✓</div>
       </div>`;
+  }
+
+  /** Ekran okuyucu etiketi: ad yalnızca zaten gösteriliyorsa söylenir */
+  moduleLabel(m) {
+    const name = this.init.showModuleNames ? moduleName(m.type) : t('moduleNo', { n: (m.slot % SLOTS_PER_FACE) + 1 });
+    return m.solved ? `${name}, ${t('moduleSolved')}` : name;
   }
 
   timerHTML() {
@@ -156,6 +175,7 @@ export class DefuserView {
   }
 
   strikesHTML() {
+    if (this.practice) return `<em class="tm-practice"><b class="ok">✓ ${this.practiceSolved}</b> <b class="bad">✕ ${this.strikes}</b></em>`;
     let s = '';
     for (let i = 0; i < this.maxStrikes; i++) s += `<span class="${i < this.strikes ? 'hit' : ''}">✕</span>`;
     return s;
@@ -229,6 +249,7 @@ export class DefuserView {
         else if (ctl === 'edges') this.toggleEdges();
         else if (ctl === 'manual') this.toggleManual();
         else if (ctl === 'snooze') this.snooze();
+        else if (ctl === 'next') socket.emit('practice:next');
         return;
       }
       const modEl = e.target.closest('.module[data-id]');
@@ -253,7 +274,17 @@ export class DefuserView {
       this.send(id, action);
     };
     this.onKey = (e) => {
-      if (e.target.closest?.('input, textarea, select')) return;
+      if (e.key === 'Tab') this.kbdNav = true;
+      if (e.target.closest?.('input, textarea, select, dialog')) return;
+      const btn = this.kbdNav && (e.code === 'Space' || e.key === 'Enter') && e.target.closest?.('button, a, [role="button"]');
+      if (btn) {
+        // Düğmeye tarayıcı basar; SVG öğelerinde (kablolar) tıklamayı biz üretiriz
+        if (!(btn instanceof HTMLElement)) {
+          e.preventDefault();
+          btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        }
+        return;
+      }
       if (e.code === 'Space' || e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         this.flip();
@@ -261,10 +292,11 @@ export class DefuserView {
         this.toggleManual();
       } else if (e.key === 'e' || e.key === 'E') {
         this.toggleEdges();
-      } else if (KEY_DIR[e.key] && this.hover && this.canAct()) {
+      } else if (KEY_DIR[e.key] && this.arrowTarget() && this.canAct()) {
+        const el = this.arrowTarget();
         // Bomba çevrildiyse imlecin altında kalan eski modül artık görünmüyor olabilir
-        if (!this.hover.closest(`.face.${this.view}`)) return;
-        const m = this.mods.get(this.hover.dataset.id);
+        if (!el.closest(`.face.${this.view}`)) return;
+        const m = this.mods.get(el.dataset.id);
         const make = m && !m.solved && KEY_ACTIONS[m.type];
         if (!make) return;
         e.preventDefault();
@@ -287,6 +319,8 @@ export class DefuserView {
       fx.style.setProperty('--mx', `${e.clientX}px`);
       fx.style.setProperty('--my', `${e.clientY}px`);
     };
+    this.onPointer = () => (this.kbdNav = false);
+    window.addEventListener('pointerdown', this.onPointer);
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('pointerover', this.onOver);
     window.addEventListener('keydown', this.onKey);
@@ -297,6 +331,11 @@ export class DefuserView {
       this.resizeObs.observe(this.$('#stage'));
     }
     window.addEventListener('pointermove', this.onMove);
+  }
+
+  /** Ok tuşlarının gideceği modül: klavyeyle gezilirken odaktaki, yoksa imlecin altındaki */
+  arrowTarget() {
+    return (this.kbdNav && document.activeElement?.closest?.('.module[data-id]')) || this.hover;
   }
 
   fit() {
@@ -317,6 +356,11 @@ export class DefuserView {
     this.$('#bombView').className = `bomb-view show-${v}`;
     this.$('#faceLabel').textContent = v === 'front' ? t('front') : v === 'back' ? t('back') : t('edges');
     this.root.querySelectorAll('.face-dots i').forEach((d) => d.classList.toggle('on', d.dataset.face === v));
+    // Görünmeyen yüzdeki düğmelere Tab ile gidilmesin, ekran okuyucu okumasın
+    this.$('.face.front').inert = v !== 'front';
+    this.$('.face.back').inert = v !== 'back';
+    this.$('#edges').inert = v !== 'edges';
+    this.onProgress?.(`view:${v}`);
   }
 
   flip() {
@@ -328,6 +372,7 @@ export class DefuserView {
     const row = this.$('#soloRow');
     if (!row) return;
     row.classList.toggle('manual-closed');
+    if (this.practice && !row.classList.contains('manual-closed')) this.showPracticePage();
     sound.act('toggle');
   }
 
@@ -386,6 +431,7 @@ export class DefuserView {
     const el = this.$(`.module[data-id="${mv.id}"]`);
     if (!el) return;
     el.classList.toggle('solved', mv.solved);
+    el.setAttribute('aria-label', this.moduleLabel(m));
     if (mv.needy) {
       if (mv.view.active && !prev?.view.active) {
         sound.needy();
@@ -397,13 +443,46 @@ export class DefuserView {
     if (mv.view.stage && prev?.view.stage && mv.view.stage > prev.view.stage) sound.stage();
     const body = el.querySelector('.mod-body');
     const r = RENDERERS[mv.type];
+    // Klavyeyle oynarken odak yeniden çizimde kaybolmasın
+    const focused = this.kbdNav && body.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const key = focused && (focused.act || focused.local);
     if (r.update && prev && r.update(body, mv.view, prev.view)) return;
     body.innerHTML = safeRender(mv.type, mv.view, { lang: this.lang, id: mv.id });
     this.mountModule(m);
+    if (key) {
+      const all = [...body.querySelectorAll('[data-act], [data-local]')].filter((x) => !x.disabled);
+      (all.find((x) => (x.dataset.act || x.dataset.local) === key) || all[0])?.focus({ preventScroll: true });
+    }
+  }
+
+  // --- Alıştırma ---
+
+  showPracticePage() {
+    if (this.tutorial) return;
+    this.disposeManual?.go(this.init.practiceType);
+  }
+
+  /** Yeni soru: kasa bilgileri ve modül yerinde değişir, kılavuz olduğu yerde kalır */
+  onPractice({ edgework, module }) {
+    this.init.edgework = edgework;
+    this.$('#edges').innerHTML = this.edgesHTML();
+    this.updateModule(module);
+  }
+
+  /** Oda bilgisi değişti (ör. oda sahibi başkasına geçti) */
+  onRoom(room, me) {
+    const isHost = room.hostId === me;
+    this.room = room;
+    this.me = me;
+    if (isHost !== this.isHost) {
+      this.isHost = isHost;
+      setHostControls(this.root, isHost, { paused: this.paused, practice: this.practice });
+    }
+    if (this.paused) renderPauseCard(this.root, { reason: this.pauseReason, room, me });
   }
 
   onTimer(tp) {
-    if (tp.strikes !== this.strikes) {
+    if (tp.strikes !== this.strikes && !this.practice) {
       this.strikes = tp.strikes;
       const s = this.$('#tmStrikes');
       if (s) s.innerHTML = this.strikesHTML();
@@ -412,7 +491,8 @@ export class DefuserView {
 
   onStrike(s) {
     this.strikes = s.strikes;
-    sound.setStrikes(s.strikes);
+    if (!this.practice) sound.setStrikes(s.strikes);
+    this.onProgress?.('strike');
     const box = this.$('#tmStrikes');
     if (box) box.innerHTML = this.strikesHTML();
     sound.strike();
@@ -433,6 +513,11 @@ export class DefuserView {
 
   onSolved(s) {
     sound.solve();
+    if (this.practice && s) {
+      this.practiceSolved = s.solved;
+      this.$('#tmStrikes').innerHTML = this.strikesHTML();
+    }
+    this.onProgress?.('solved');
     const el = s && this.$(`.module[data-id="${s.moduleId}"]`);
     if (el) {
       el.classList.add('just-solved');
@@ -440,8 +525,12 @@ export class DefuserView {
     }
   }
 
-  onPaused({ paused }, silent = false) {
+  onPaused({ paused, reason }, silent = false) {
+    const changed = paused !== this.paused || silent;
     this.paused = paused;
+    this.pauseReason = reason;
+    if (paused) renderPauseCard(this.root, { reason, room: this.room, me: this.me });
+    if (!changed) return; // yalnızca sebep değişti
     if (paused) this.pausedAt = performance.now();
     this.$('#pauseOverlay')?.classList.toggle('on', paused);
     setPauseButton(this.root, paused);
@@ -519,6 +608,7 @@ export class DefuserView {
     this.timeouts.forEach(clearTimeout);
     this.mounts.forEach((fn) => fn?.());
     this.disposeManual?.();
+    window.removeEventListener('pointerdown', this.onPointer);
     this.root.removeEventListener('click', this.onClick);
     this.root.removeEventListener('pointerover', this.onOver);
     window.removeEventListener('keydown', this.onKey);

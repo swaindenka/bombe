@@ -5,24 +5,28 @@ import { esc, formatTime, toast } from './dom.js';
 import { sound } from './audio.js';
 import { manualHTML, bindManual } from './manual.js';
 import { notesHTML, NotesPanel } from './notes.js';
-import { barControls, handleBarControl, countdownOverlay, pauseOverlayHTML, setPauseButton, levelChip, campaignIntroHTML } from './ui.js';
+import { barControls, setHostControls, handleBarControl, countdownOverlay, pauseOverlayHTML, renderPauseCard, setPauseButton, levelChip, campaignIntroHTML } from './ui.js';
 
 export class ExpertView {
-  constructor(root, init, { timer, isHost }) {
+  constructor(root, init, { timer, room, me }) {
     this.root = root;
     this.init = init;
     this.timer = timer;
-    this.isHost = isHost;
+    this.room = room;
+    this.me = me;
+    this.isHost = room?.hostId === me;
+    this.practice = !!init.practice;
     this.showTimer = !!init.expertsSeeTimer;
     this.strikes = init.timer.strikes;
     this.maxStrikes = init.timer.maxStrikes;
-    this.solved = init.timer.solved;
+    this.solved = init.practice ? init.practiceSolved || 0 : init.timer.solved;
     this.total = init.timer.total;
     this.timeouts = [];
     this.ended = !!init.ended;
     this.paused = !!init.timer.paused;
     this.render();
     this.disposeManual = bindManual(this.root.querySelector('#manualWrap'));
+    if (this.practice) this.disposeManual.go(init.practiceType);
     this.notes = new NotesPanel(this.root.querySelector('#notes'), init.notes || {});
     this.onClick = (e) => {
       const b = e.target.closest('[data-ctl]');
@@ -31,7 +35,7 @@ export class ExpertView {
       else handleBarControl(b.dataset.ctl, b);
     };
     this.root.addEventListener('click', this.onClick);
-    if (this.paused) this.onPaused({ paused: true }, true);
+    if (this.paused) this.onPaused({ paused: true, reason: init.timer.pauseReason }, true);
     this.frame = this.frame.bind(this);
     this.raf = requestAnimationFrame(this.frame);
     this.stopCountdown = countdownOverlay(this.root.querySelector('#countdown'), init.startsInMs, () => {
@@ -50,7 +54,7 @@ export class ExpertView {
             <span class="hud hud-solved" id="hudSolved"></span>
             <span class="hud hud-timer lcd ${this.showTimer ? '' : 'hidden-timer'}" id="hudTimer" title="${this.showTimer ? '' : t('timerHidden')}">${this.showTimer ? '' : '⏱ ??:??'}</span>
           </div>
-          <div class="bar-right"><button class="btn btn-small" data-ctl="notes">📝 ${t('notesTitle')}</button>${barControls(this.isHost, { paused: this.paused })}</div>
+          <div class="bar-right"><button class="btn btn-small" data-ctl="notes">📝 ${t('notesTitle')}</button>${barControls(this.isHost, { paused: this.paused, practice: this.practice })}</div>
         </header>
         <div class="expert-body">
           <div class="manual-wrap" id="manualWrap">${this.manualMarkup()}</div>
@@ -82,6 +86,11 @@ export class ExpertView {
 
   updateHud() {
     const s = this.root.querySelector('#hudStrikes');
+    if (this.practice) {
+      if (s) s.innerHTML = `<b class="hit">✕ ${this.strikes}</b>`;
+      this.root.querySelector('#hudSolved').textContent = `✓ ${this.solved}`;
+      return;
+    }
     if (s) {
       let html = `<small>${t('strikesLabel')}</small>`;
       for (let i = 0; i < this.maxStrikes; i++) html += `<b class="${i < this.strikes ? 'hit' : ''}">✕</b>`;
@@ -107,7 +116,20 @@ export class ExpertView {
     this.raf = requestAnimationFrame(this.frame);
   }
 
+  /** Oda bilgisi değişti (ör. oda sahibi başkasına geçti) */
+  onRoom(room, me) {
+    const isHost = room.hostId === me;
+    this.room = room;
+    this.me = me;
+    if (isHost !== this.isHost) {
+      this.isHost = isHost;
+      setHostControls(this.root, isHost, { paused: this.paused, practice: this.practice });
+    }
+    if (this.paused) renderPauseCard(this.root, { reason: this.pauseReason, room, me });
+  }
+
   onTimer(tp) {
+    if (this.practice) return;
     this.strikes = tp.strikes;
     this.solved = tp.solved;
     this.total = tp.total;
@@ -116,7 +138,7 @@ export class ExpertView {
 
   onStrike(s) {
     this.strikes = s.strikes;
-    sound.setStrikes(s.strikes);
+    if (!this.practice) sound.setStrikes(s.strikes);
     this.updateHud();
     sound.strike();
     toast(`✕ ${t('strikeToast')}${s.type ? ' · ' + moduleName(s.type) : ''}`, 'danger', 2200);
@@ -148,8 +170,12 @@ export class ExpertView {
     this.notes?.apply(n);
   }
 
-  onPaused({ paused }, silent = false) {
+  onPaused({ paused, reason }, silent = false) {
+    const changed = paused !== this.paused || silent;
     this.paused = paused;
+    this.pauseReason = reason;
+    if (paused) renderPauseCard(this.root, { reason, room: this.room, me: this.me });
+    if (!changed) return; // yalnızca sebep değişti
     this.root.querySelector('#pauseOverlay')?.classList.toggle('on', paused);
     setPauseButton(this.root, paused);
     if (silent) return;

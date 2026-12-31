@@ -1,5 +1,6 @@
 // BOMBE sunucusu: statik dosyaları sunar ve Socket.IO ile odaları yönetir.
 
+import compression from 'compression';
 import express from 'express';
 import http from 'http';
 import path from 'path';
@@ -7,6 +8,8 @@ import { fileURLToPath } from 'url';
 import { Server } from 'socket.io';
 import { RoomManager } from './rooms.js';
 import { Leaderboard } from './leaderboard.js';
+import { RoomStore } from './store.js';
+import { pageRenderer } from './page.js';
 import { VERSION } from '../shared/version.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,6 +17,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function createServer({ port = 3000, dataFile, gameOptions } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // barındırma vekilinin arkasında https adresi doğru görünsün
+  app.use(compression());
   // Temel güvenlik başlıkları (dış kaynak: yalnızca Google Fonts)
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -22,6 +27,7 @@ export function createServer({ port = 3000, dataFile, gameOptions } = {}) {
     next();
   });
   app.get('/health', (_req, res) => res.json({ ok: true, version: VERSION }));
+  app.get(['/', '/index.html'], pageRenderer(path.join(ROOT, 'public', 'index.html')));
   // no-cache: tarayıcı dosyayı saklar ama her açılışta ETag ile sorar. Böylece sunucu
   // güncellenince eski JS dosyaları kullanılmaz (değişmeyen dosyalar için sadece 304 döner).
   const statics = { etag: true, lastModified: true, setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') };
@@ -30,8 +36,11 @@ export function createServer({ port = 3000, dataFile, gameOptions } = {}) {
 
   const server = http.createServer(app);
   const io = new Server(server, { maxHttpBufferSize: 64 * 1024 });
-  const leaderboard = new Leaderboard(dataFile === undefined ? path.join(ROOT, 'data', 'records.json') : dataFile);
-  const rooms = new RoomManager(io, leaderboard, gameOptions);
+  const records = dataFile === undefined ? path.join(ROOT, 'data', 'records.json') : dataFile;
+  const leaderboard = new Leaderboard(records);
+  // Odalar rekorlarla aynı klasörde durur
+  const store = new RoomStore(records && path.join(path.dirname(records), 'rooms.json'));
+  const rooms = new RoomManager(io, leaderboard, gameOptions, store);
 
   return new Promise((resolve) => {
     server.listen(port, () => {
@@ -53,7 +62,7 @@ if (isMain) {
   const dataFile = process.env.DATA_FILE || (process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'records.json') : undefined);
   createServer({ port, dataFile }).then(({ port: p, close }) => {
     console.log(`BOMBE v${VERSION} çalışıyor: http://localhost:${p}`);
-    // Barındırma servisi yeniden başlatırken rekorlar kaybolmasın
+    // Barındırma servisi yeniden başlatırken rekorlar ve odalar kaybolmasın
     let closing = false;
     const shutdown = (sig) => {
       if (closing) return;
