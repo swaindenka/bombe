@@ -1,0 +1,92 @@
+/* ---------- Kılavuz v4: sade, kural odaklı düzen ---------- */
+.page mark { background: #ffe27a; color: var(--ink); padding: 0 4px; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
+.page .ident { background: #fffaea; border: 1px solid #e3d6ae; border-left: 5px solid #8a6d10; }
+.needs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 14px; font-size: 14px; }
+.needs > b { margin-right: 2px; }
+.need-chip { display: inline-block; background: #1f2a36; color: #e7f0fb; border-radius: 20px; padding: 3px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.need-none { color: #2f7d4a; font-weight: 700; }
+.page ol.steps { list-style: none; counter-reset: st; padding-left: 0; margin: 12px 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.page ol.steps > li { counter-increment: st; position: relative; padding: 8px 12px 8px 46px; background: #fbf8ef; border: 1px solid #e3dac2; border-radius: 8px; margin: 0; }
+.page ol.steps > li::before { content: counter(st); position: absolute; left: 10px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 15px/26px var(--display); text-align: center; }
+.rule-order { background: #e7eefb; border: 1px solid #b6c7e6; color: #1d2f4f; border-radius: 8px; padding: 8px 12px; margin: 10px 0 6px; font-size: 14.5px; }
+.example { background: #eef8ef; border: 1px solid #a9d3b0; border-left: 5px solid #2f9e44; border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+.ex-title { font: 700 15px var(--display); text-transform: uppercase; letter-spacing: .06em; color: #1f6a33; margin-bottom: 6px; }
+.example table.rules { margin: 4px 0 0; }
+.warn { background: #fdf0ec; border: 1px solid #ebc0b2; border-left: 5px solid #c4381f; border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+.warn-title { font: 700 15px var(--display); text-transform: uppercase; letter-spacing: .06em; color: #a42b14; margin-bottom: 4px; }
+.warn ul { margin: 4px 0 0; padding-left: 20px; }
+.legend { padding-left: 20px; }
+table.rules.compact th, table.rules.compact td { padding: 5px 8px; font-size: 14px; }
+.rules th.center, .rules td.center, .center { text-align: center; }
+.lamp-rule { margin: 4px 0; }
+.table-scroll { overflow-x: auto; margin: 8px 0 14px; }
+@media (max-width: 760px) {
+  .page ol.steps > li { padding-left: 40px; }
+}
+.word-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.word-list span { font: 700 15px var(--mono); letter-spacing: .08em; background: #fff; border: 1px solid #b4ab94; border-radius: 6px; padding: 4px 9px; }
+/* Kablolar: tek satırlık kural */
+.wire-rule .yes, .wire-rule .no { white-space: nowrap; margin-left: 6px; font-weight: 600; }
+.wire-rule .yes { color: #1f6a33; }
+.wire-rule .no { color: #a42b14; }
+.wire-rule .nest { color: var(--ink); font-weight: 400; white-space: normal; }
+/* Kural tablosu + çizim yan yana */
+.rule-split { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 8px 0 12px; }
+.rule-split table.rules { flex: 1 1 260px; width: auto; margin: 0; }
+.rose { width: 150px; height: 150px; flex: none; }
+.rose text { font: 700 11px var(--display); fill: var(--ink); text-anchor: middle; }
+.rose text.mid { font-size: 10px; fill: #6b6352; }
+.rose-ring { fill: none; stroke: #d6ccb2; stroke-width: 2; }
+.rose-cw { fill: none; stroke: var(--ink); stroke-width: 2.2; }
+.rose-head { fill: var(--ink); }
+/* Terazi nesneleri ve mantık kapıları (bomba ile aynı çizimler) */
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.item-cell { background: #fff; border: 2px solid var(--ink); border-radius: 7px; display: flex; flex-direction: column; align-items: center; padding: 8px 4px 6px; gap: 2px; }
+.item-cell span { font: 700 13px var(--display); text-transform: uppercase; letter-spacing: .04em; }
+.item-cell b { font: 700 22px var(--mono); }
+.item-ico { width: 42px; height: 42px; }
+.item-ico > * { fill: #c9ced3; stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.item-ico [fill=none] { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+.item-ico .hole { fill: #fff; }
+.gate-ico { width: 30px; height: 30px; vertical-align: middle; }
+.gate-ico > * { fill: #fff; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.gate-ico.inv > * { stroke: #e07812; fill: #fff3e3; stroke-width: 2.8; }
+.logic-schema { width: 230px; max-width: 100%; flex: none; }
+.sch-wire { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.sch-gate > * { fill: #fff; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 3; }
+.sch-q { font: 700 13px var(--display); fill: #6b6352; text-anchor: middle; }
+.sch-lbl { font: 700 10.5px var(--display); fill: var(--ink); text-anchor: middle; text-transform: uppercase; letter-spacing: .04em; }
+.sch-in { font: 700 14px var(--display); fill: var(--ink); text-anchor: middle; }
+.sch-lamp { fill: #fff; stroke: var(--ink); stroke-width: 4; }
+/* Dağınık kılavuz (kampanya koşulu): içindekiler ve arama yok */
+.manual.scrambled { grid-template-columns: minmax(0, 1fr); max-width: 900px; }
+.manual.scrambled .manual-toc { display: none; }
+.scrambled-note { background: #3a2c12; color: #ffe2a3; border: 1px solid #6b4a12; border-radius: 10px; padding: 10px 14px; font-weight: 600; }
+.seg-diff { flex-wrap: wrap; margin-bottom: 4px; }
+.seg-diff button:not(:disabled):hover { color: #fff; }
+@media (max-width: 520px) {
+  .arrows { font-size: 17px; letter-spacing: 0; }
+  .page .rules th, .page .rules td { padding: 6px 7px; }
+}
+
+/* Tek kişilik mod: bomba solda, kılavuz sağda */
+.solo-row { flex: 1; display: flex; min-height: 0; position: relative; }
+.solo-row > .stage { flex: 1; min-width: 0; }
+.solo-manual { flex: 0 0 48%; max-width: 820px; overflow: auto; border-left: 1px solid var(--line); background: var(--bg); }
+.solo-row.manual-closed .solo-manual { display: none; }
+.solo-manual .manual { grid-template-columns: 180px minmax(0, 1fr); gap: 12px; padding: 12px; }
+.solo-manual .manual-toc { top: 0; max-height: calc(100dvh - 150px); padding: 10px; }
+.solo-manual .manual-toc a { font-size: 13px; padding: 5px 6px; }
+.solo-manual .page { padding: 18px 20px 22px; font-size: 15px; }
+.solo-manual .manual-cover { display: none; }
+@media (max-width: 1100px) {
+  .solo-manual .manual { grid-template-columns: minmax(0, 1fr); }
+  .solo-manual .manual-toc { position: static; max-height: 32vh; }
+}
+@media (max-width: 760px) {
+  /* Dar ekranda kılavuz bombanın üstüne açılan bir katman olur */
+  .solo-manual { position: absolute; inset: 0; flex: none; max-width: none; z-index: 6; border: 0; }
+}
+
+.word-list.channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.word-list.channels span { display: flex; justify-content: space-between; }

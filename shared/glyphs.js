@@ -53,6 +53,14 @@ const G = [
 
 export const GLYPH_VALUES = [17, 4, 22, 9, 13, 1, 20, 6, 15, 11, 3, 24, 8, 19, 2, 14, 21, 7, 12, 23, 5, 18, 10, 16];
 
+// Ekran okuyucular için sembol adları (sıra G ile aynı)
+export const GLYPH_NAMES = {
+  tr: ['halka ve nokta', 'üç dişli çatal', 'kum saati', 'göz', 'anahtar', 'sarmal', 'şimşek', 'hilal ve nokta', 'testere', 'nişangah', 'merdiven', 'çengelli ok',
+    'çizgili üçgen', 'çift dalga', 'çapa', 'kare ızgara', 'kıvrım', 'balık', 'güneş', 'çarpılı elmas', 'sonsuzluk', 'tarak', 'alev', 'kapı ve nokta'],
+  en: ['ring and dot', 'trident', 'hourglass', 'eye', 'key', 'spiral', 'lightning', 'crescent and dot', 'saw', 'crosshair', 'ladder', 'hooked arrow',
+    'lined triangle', 'double wave', 'anchor', 'hash grid', 'square swirl', 'fish', 'sun', 'crossed diamond', 'infinity', 'comb', 'flame', 'gate and dot'],
+};
+
 export const GLYPH_COUNT = G.length;
 
 export function glyphSvg(id, extraClass = '') {

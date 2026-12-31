@@ -86,6 +86,7 @@ export function bindManual(root) {
     page.classList.remove('flash-page');
     void page.offsetWidth;
     page.classList.add('flash-page');
+    root.dispatchEvent(new CustomEvent('manual:page', { detail: type }));
   };
   const onClick = (e) => {
     const a = e.target.closest('.manual-toc a[data-page]');
@@ -153,11 +154,13 @@ export function bindManual(root) {
     root.querySelectorAll('.page[data-page]').forEach((p) => observer.observe(p));
   }
 
-  return () => {
+  const dispose = () => {
     root.removeEventListener('click', onClick);
     root.removeEventListener('input', onInput);
     root.removeEventListener('keydown', onKeySearch);
     window.removeEventListener('keydown', onGlobalKey);
     observer?.disconnect();
   };
+  dispose.go = go; // alıştırma ve eğitim ilgili sayfayı kendisi açar
+  return dispose;
 }

@@ -9,13 +9,15 @@ import { VERSION } from '../shared/version.js';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
 const MAX_PLAYERS = 10;
+const PRACTICE_START_MS = 900; // alıştırmada uzun geri sayım beklenmez
 const ROOM_TTL_MS = 15 * 60 * 1000;
 const HOST_GRACE_MS = 20000;
 const AUTO_NEXT_MS = 12000; // kampanyada sonraki bombaya kadar sonuç ekranı süresi
-const RELEASE_DELAY_MS = 8000;
+const RELEASE_DELAY_MS = 8000; // kopan uzman bu süre içinde dönmezse kılavuz sayfaları diğerlerine açılır
+const GHOST_TTL_MS = 10 * 60 * 1000; // lobide bu kadar süre dönmeyen oyuncu listeden düşer
 const RATE_BURST = 40; // bir soketin art arda gönderebileceği mesaj
-const RATE_PER_SEC = 20; // sonra saniyede // kopan uzman bu süre içinde dönmezse kılavuz sayfaları diğerlerine açılır
-const MODES = ['level', 'free', 'campaign', 'solo'];
+const RATE_PER_SEC = 20; // sonra saniyede
+const MODES = ['level', 'free', 'campaign', 'solo', 'practice'];
 const NAME_MAX = 20;
 const LANGS = ['tr', 'en'];
 const NOTE_FIELDS = { serial: 12, batteries: 4, lit: 40, unlit: 40, ports: 60, text: 1500 };
@@ -32,6 +34,7 @@ function defaultSettings(lang) {
     showModuleNames: false,
     campaignDifficulty: 'normal', // yeni kampanya bu zorlukla başlar
     soloDifficulty: 'normal', // tek kişilik mod zorluğu
+    practiceType: 'wires', // alıştırma modunda çalışılan modül
     public: false, // ana sayfadaki açık oda listesinde görünsün mü
     title: '',
     contentLang: LANGS.includes(lang) ? lang : 'tr',
@@ -65,6 +68,32 @@ const shuffle = (arr) => {
   return a;
 };
 
+const clampInt = (v, a, b, d) => (Number.isInteger(v) ? Math.min(b, Math.max(a, v)) : d);
+
+/** Tarayıcı yedeğinden gelen kampanyayı denetler; geçersizse null. (Kampanya puanı rekor tablosuna girmez.) */
+export function sanitizeRun(r) {
+  if (!r || typeof r !== 'object' || !Number.isInteger(r.seed) || r.seed < 1 || r.seed >= 2 ** 31) return null;
+  if (!DIFFICULTY_IDS.includes(r.difficulty) || !Number.isInteger(r.stage) || r.stage < 1 || r.stage > CAMPAIGN_STAGES) return null;
+  const maxLives = difficultyOf(r.difficulty).lives;
+  if (!Number.isInteger(r.lives) || r.lives < 1 || r.lives > maxLives) return null;
+  const history = (Array.isArray(r.history) ? r.history : [])
+    .slice(-30)
+    .filter((h) => h && Number.isInteger(h.stage) && h.stage >= 1 && h.stage <= CAMPAIGN_STAGES && ['defused', 'exploded'].includes(h.outcome))
+    .map((h) => ({ stage: h.stage, outcome: h.outcome, score: clampInt(h.score, 0, 10000, 0) }));
+  return {
+    seed: r.seed,
+    difficulty: r.difficulty,
+    stage: r.stage,
+    attempt: clampInt(r.attempt, 0, 50, 0),
+    lives: r.lives,
+    maxLives,
+    score: clampInt(r.score, 0, 200000, 0),
+    history,
+    over: false,
+    won: false,
+  };
+}
+
 class Room {
   constructor(manager, code, lang) {
     this.manager = manager;
@@ -87,6 +116,7 @@ class Room {
     this.notes = emptyNotes();
     this.emptySince = null;
     this.hostTimer = null;
+    this.manualOpened = false; // devralan imhacı uzmansız kaldı: kılavuz ona açıldı
   }
 
   get channel() {
@@ -114,6 +144,7 @@ class Room {
       lang: LANGS.includes(lang) ? lang : 'tr',
       socketId: null,
       connected: false,
+      leftAt: Date.now(),
       stats: { games: 0, wins: 0, losses: 0, bestMs: null },
     };
     this.players.set(player.id, player);
@@ -130,11 +161,57 @@ class Room {
     socket.data.code = this.code;
     socket.data.playerId = player.id;
     this.emptySince = null;
+    this.ensureHost();
+    if (this.phase === 'playing' && player.id === this.gameDefuserId) this.game?.setPaused(false, 'defuser');
+  }
+
+  /**
+   * Odanın başında hep bağlı biri olsun: sahibi HOST_GRACE_MS içinde dönmezse oda sıradaki bağlı
+   * oyuncuya geçer. Sahibi kopukken gelen ilk oyuncu için de çalışır.
+   * @returns {boolean} sahip değiştiyse true (yayını çağıran yapar)
+   */
+  ensureHost() {
+    clearTimeout(this.hostTimer);
+    this.hostTimer = null;
+    const host = this.players.get(this.hostId);
+    if (host?.connected) return false;
+    const next = this.connectedPlayers()[0];
+    if (!next) return false;
+    const left = host ? (this.manager.gameOptions?.hostGraceMs ?? HOST_GRACE_MS) - (Date.now() - host.leftAt) : 0;
+    if (left <= 0) {
+      this.hostId = next.id;
+      return true;
+    }
+    this.hostTimer = setTimeout(() => {
+      if (this.ensureHost()) this.broadcast();
+    }, left);
+    this.hostTimer.unref?.();
+    return false;
+  }
+
+  /** Yeni gelene yer aç: 10 kişilik sınır bağlı oyuncular içindir; en uzun süredir kopuk olan çıkar */
+  makeRoom() {
+    if (this.players.size < MAX_PLAYERS) return true;
+    const ghost = [...this.players.values()]
+      .filter((p) => !p.connected && !(this.phase === 'playing' && p.id === this.gameDefuserId))
+      .sort((a, b) => a.leftAt - b.leftAt)[0];
+    if (!ghost) return false;
+    this.removePlayer(ghost.id);
+    return true;
+  }
+
+  /** Lobide uzun süredir dönmeyenleri listeden düşür (oda boşsa dokunma: hepsi geri gelebilir) */
+  dropGhosts(now = Date.now()) {
+    if (this.phase === 'playing' || !this.connectedPlayers().length) return;
+    for (const p of [...this.players.values()]) if (!p.connected && now - p.leftAt > GHOST_TTL_MS) this.removePlayer(p.id);
   }
 
   detach(player) {
     player.connected = false;
     player.socketId = null;
+    player.leftAt = Date.now();
+    // İmhacı koptu: sayaç dursun. Dönünce kendiliğinden sürer ya da oda sahibi bombayı başkasına verir.
+    if (this.phase === 'playing' && player.id === this.gameDefuserId) this.game?.setPaused(true, 'defuser');
     if (!this.connectedPlayers().length) this.emptySince = Date.now();
     // Sayfa yenileme gibi kısa kopmalarda sayfalar paylaşılmasın; uzman dönmezse açılır
     if (this.phase === 'playing') {
@@ -144,21 +221,24 @@ class Room {
       }, this.manager.gameOptions?.releaseDelayMs ?? RELEASE_DELAY_MS);
       t.unref?.();
     }
-    if (player.id === this.hostId) {
-      clearTimeout(this.hostTimer);
-      this.hostTimer = setTimeout(() => {
-        const host = this.players.get(this.hostId);
-        if (host && !host.connected) {
-          const next = this.connectedPlayers()[0];
-          if (next) {
-            this.hostId = next.id;
-            this.broadcast();
-          }
-        }
-      }, HOST_GRACE_MS);
-      this.hostTimer.unref?.();
-    }
+    this.ensureHost();
     this.broadcast();
+  }
+
+  /** İmhacının bağlantısı kopukken oda sahibi bombayı bağlı bir oyuncuya devreder */
+  takeover(playerId) {
+    const target = this.players.get(playerId);
+    if (this.phase !== 'playing' || !this.game || !target?.connected) return;
+    if (this.players.get(this.gameDefuserId)?.connected) return;
+    this.gameDefuserId = target.id;
+    this.defuserId = target.id;
+    if (!this.gamePlayerIds.includes(target.id)) this.gamePlayerIds.push(target.id);
+    this.manual = this.assignManual();
+    // Bağlı uzman kalmadıysa kılavuzu okuyacak kimse yok: devralan ikisini birden görür (rekora yazılmaz)
+    if (this.connectedPlayers().length < 2) this.manualOpened = true;
+    this.broadcast();
+    this.game.setPaused(false, 'defuser');
+    for (const p of this.connectedPlayers()) this.sendInit(p);
   }
 
   removePlayer(playerId) {
@@ -197,6 +277,40 @@ class Room {
   broadcast() {
     this.io.to(this.channel).emit('room:state', this.publicState());
     this.manager.notifyBrowser();
+    this.manager.saveRooms();
+  }
+
+  /** Diske yazılacak hâli. Süren bomba saklanmaz; oda lobiye döner. */
+  toJSON() {
+    return {
+      code: this.code,
+      hostId: this.hostId,
+      defuserId: this.defuserId,
+      settings: this.settings,
+      players: [...this.players.values()].map(({ id, token, name, lang, stats }) => ({ id, token, name, lang, stats })),
+      team: this.team,
+      completed: [...this.completed],
+      campaign: this.campaign,
+    };
+  }
+
+  static restore(manager, data) {
+    if (!/^[A-Z]{4}$/.test(data.code) || !Array.isArray(data.players) || !data.players.length) throw new Error('bozuk oda kaydı');
+    const room = new Room(manager, data.code, data.settings?.contentLang);
+    room.updateSettings(data.settings);
+    const now = Date.now();
+    for (const p of data.players) {
+      if (typeof p.id !== 'string' || typeof p.token !== 'string') throw new Error('bozuk oyuncu kaydı');
+      const stats = { games: 0, wins: 0, losses: 0, bestMs: null, ...p.stats };
+      room.players.set(p.id, { id: p.id, token: p.token, name: cleanName(p.name), lang: LANGS.includes(p.lang) ? p.lang : 'tr', stats, socketId: null, connected: false, leftAt: now });
+    }
+    room.hostId = room.players.has(data.hostId) ? data.hostId : data.players[0].id;
+    room.defuserId = room.players.has(data.defuserId) ? data.defuserId : room.hostId;
+    Object.assign(room.team, data.team);
+    room.completed = new Set(data.completed);
+    room.campaign = { ...room.campaign, ...data.campaign };
+    room.emptySince = now;
+    return room;
   }
 
   /** Açık oda listesinde gösterilen özet (oyuncu jetonları vb. içermez) */
@@ -227,6 +341,7 @@ class Room {
     if (typeof s.title === 'string') cur.title = cleanTitle(s.title);
     if (DIFFICULTY_IDS.includes(s.campaignDifficulty)) cur.campaignDifficulty = s.campaignDifficulty;
     if (SOLO_IDS.includes(s.soloDifficulty)) cur.soloDifficulty = s.soloDifficulty;
+    if (ALL_TYPES.includes(s.practiceType)) cur.practiceType = s.practiceType;
     if (LANGS.includes(s.contentLang)) cur.contentLang = s.contentLang;
     this.broadcast();
   }
@@ -258,8 +373,10 @@ class Room {
         toAll: (ev, data) => this.io.to(this.channel).emit(ev, data),
         onEnd: (result) => this.onGameEnd(result),
       },
+      ...(this.settings.mode === 'practice' ? { startDelayMs: PRACTICE_START_MS } : {}),
       ...(this.manager.gameOptions || {}),
     });
+    this.manualOpened = false;
     this.manual = this.assignManual();
     this.notes = emptyNotes();
     this.phase = 'playing';
@@ -271,7 +388,7 @@ class Room {
 
   assignManual() {
     const experts = this.connectedPlayers().filter((p) => p.id !== this.gameDefuserId);
-    if (!this.settings.splitManual || experts.length < 2) return { split: false };
+    if (!this.settings.splitManual || this.game.practice || experts.length < 2) return { split: false };
     const present = [...new Set(this.game.modules.map((m) => m.type))];
     const absent = ALL_TYPES.filter((t) => !present.includes(t));
     const order = shuffle(experts);
@@ -312,9 +429,12 @@ class Room {
     const extra = {
       defuserName: this.players.get(this.gameDefuserId)?.name || '?',
       expertsSeeTimer: this.settings.expertsSeeTimer,
-      showModuleNames: this.settings.showModuleNames,
+      showModuleNames: this.settings.showModuleNames || this.game.practice,
+      practice: this.game.practice,
+      practiceType: this.game.config.practiceType,
+      practiceSolved: this.game.practiceSolved,
       levelId: this.game.config.levelId,
-      solo: !!this.game.config.solo,
+      solo: !!this.game.config.solo || this.manualOpened,
       soloDifficulty: this.game.config.soloDifficulty,
       mode: this.settings.mode,
     };
@@ -367,6 +487,14 @@ class Room {
   }
 
   onGameEnd(result) {
+    // Alıştırmanın sonucu, puanı ya da rekoru yoktur: doğrudan lobiye dönülür
+    if (this.game?.practice) {
+      this.game.destroy();
+      this.game = null;
+      this.phase = 'lobby';
+      this.broadcast();
+      return;
+    }
     const defuser = this.players.get(this.gameDefuserId);
     const names = this.gamePlayerIds.map((id) => this.players.get(id)?.name).filter(Boolean);
     let rank = null;
@@ -383,7 +511,7 @@ class Room {
       if (result.outcome === 'defused') {
         this.team.wins++;
         if (result.levelId) this.completed.add(result.levelId);
-        if (result.recordId) {
+        if (result.recordId && !this.manualOpened) {
           rank = this.manager.leaderboard.record(result.recordId, {
             team: names,
             defuser: defuser?.name || '?',
@@ -444,6 +572,7 @@ class Room {
       seed: run.seed,
       difficulty: run.difficulty,
       stage: run.stage,
+      attempt: run.attempt,
       total: CAMPAIGN_STAGES,
       lives: run.lives,
       maxLives: run.maxLives,
@@ -500,6 +629,18 @@ class Room {
     this.broadcast();
   }
 
+  /** Oda sahibinin tarayıcısındaki yedekten kampanyaya devam (sunucu uyuyup odayı unuttuysa) */
+  restoreCampaign(data) {
+    if (this.phase === 'playing' || (this.campaign.run && !this.campaign.run.over)) return;
+    const run = sanitizeRun(data);
+    if (!run) return;
+    this.clearAuto();
+    this.campaign.run = run;
+    this.settings.mode = 'campaign';
+    this.settings.campaignDifficulty = run.difficulty;
+    this.broadcast();
+  }
+
   /** Sonuç; otomatik başlangıca kalan süre gönderildiği anda hesaplanır */
   resultPayload() {
     const r = this.lastResult;
@@ -549,8 +690,10 @@ class Room {
 }
 
 export class RoomManager {
-  constructor(io, leaderboard, gameOptions = null) {
+  constructor(io, leaderboard, gameOptions = null, store = null) {
     this.io = io;
+    this.store = store;
+    this.closing = false;
     this.leaderboard = leaderboard;
     this.gameOptions = gameOptions;
     this.rooms = new Map();
@@ -558,6 +701,18 @@ export class RoomManager {
     this.sweeper = setInterval(() => this.sweep(), 60000);
     this.sweeper.unref?.();
     io.on('connection', (socket) => this.handleConnection(socket));
+    for (const data of store?.load() || []) {
+      try {
+        const room = Room.restore(this, data);
+        this.rooms.set(room.code, room);
+      } catch (err) {
+        console.error('Oda geri yüklenemedi:', err.message);
+      }
+    }
+  }
+
+  saveRooms() {
+    if (!this.closing) this.store?.schedule(() => [...this.rooms.values()]);
   }
 
   /**
@@ -595,6 +750,7 @@ export class RoomManager {
     room.destroy();
     this.rooms.delete(code);
     this.notifyBrowser();
+    this.saveRooms();
   }
 
   /** Açık odalar: en az bir bağlı oyuncusu olan, herkese açık işaretli odalar */
@@ -621,10 +777,13 @@ export class RoomManager {
     const now = Date.now();
     for (const room of this.rooms.values()) {
       if (room.emptySince && now - room.emptySince > ROOM_TTL_MS) this.destroyRoom(room.code);
+      else room.dropGhosts(now);
     }
   }
 
   close() {
+    this.closing = true;
+    this.store?.write([...this.rooms.values()]);
     clearInterval(this.sweeper);
     clearTimeout(this.browserTimer);
     for (const code of [...this.rooms.keys()]) this.destroyRoom(code);
@@ -690,7 +849,7 @@ export class RoomManager {
       const cur = this.ctx(socket);
       if (!(cur && player && cur.player.id === player.id)) this.leaveCurrent(socket);
       if (!player) {
-        if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: 'room_full' });
+        if (!room.makeRoom()) return reply(ack, { ok: false, error: 'room_full' });
         player = room.addPlayer(p.name, p.lang);
       } else if (player.connected && player.socketId !== socket.id) {
         const old = this.io.sockets.sockets.get(player.socketId);
@@ -737,6 +896,18 @@ export class RoomManager {
       'game:pause',
       asHost((room, p) => room.phase === 'playing' && room.game?.setPaused(!!(p && p.paused)))
     );
+    on(
+      'game:takeover',
+      asHost((room, p) => room.takeover(p && p.playerId))
+    );
+    on(
+      'campaign:restore',
+      asHost((room, p) => room.restoreCampaign(p))
+    );
+    on('practice:next', () => {
+      const c = this.ctx(socket);
+      if (c?.room.phase === 'playing' && c.player.id === c.room.gameDefuserId) c.room.game?.nextPractice();
+    });
     on('notes:set', (p = {}) => {
       const c = this.ctx(socket);
       if (c && c.player.id !== c.room.gameDefuserId) c.room.setNote(String(p.field), p.value, socket);

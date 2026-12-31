@@ -1,0 +1,33 @@
+/* ---------- Duyarlı yerleşim ---------- */
+@media (max-width: 1150px) {
+  .lobby-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .card-settings { grid-column: 1 / -1; grid-row: 1; }
+}
+@media (max-width: 760px) {
+  .lobby { padding: 10px 12px 120px; }
+  .lobby-grid { grid-template-columns: minmax(0, 1fr); }
+  .card-settings { grid-row: auto; }
+  .free-grid { grid-template-columns: minmax(0, 1fr); }
+  .topbar-right { margin-left: 0; }
+  .hint, .bar-note { display: none; }
+  .manual { grid-template-columns: minmax(0, 1fr); padding: 0 10px 20px; gap: 12px; }
+  .manual-toc { top: 0; z-index: 4; max-height: none; border-radius: 0 0 12px 12px; padding: 6px; margin: 0 -10px; overflow-x: auto; overflow-y: hidden; }
+  .toc-title, .toc-sub { display: none; }
+  .manual-toc ol { flex-direction: row; gap: 4px; }
+  .manual-toc li.toc-sep { display: none; }
+  .manual-toc a { white-space: nowrap; padding: 6px 10px; background: var(--panel-2); font-size: 13.5px; }
+  .page { padding: 18px 16px 22px; font-size: 15.5px; }
+  .page-head h2 { font-size: 22px; }
+  .rules th, .rules td { padding: 6px 7px; }
+  table.rules.narrow { min-width: 0; width: 100%; }
+  .manual-cover { display: none; }
+  .result-stats { grid-template-columns: repeat(2, 1fr); }
+  .game-bar { padding: 6px 10px; gap: 8px; }
+  .role-badge { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage.quake, .game.boom .stage, .manual-wrap.glitch { animation: none; }
+  .bomb { transition-duration: .2s; }
+  .face { transition-delay: .1s; }
+}
+

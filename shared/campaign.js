@@ -5,7 +5,7 @@
 // aynı zorlukta ama farklı bir bombayla yeniden denenir.
 
 import { createRng } from './rng.js';
-import { TIERS, NEEDY_TIERS, REGULAR_TYPES } from './modules/index.js';
+import { TIERS, NEEDY_TIERS, REGULAR_TYPES, HEAVY_TYPES, effortOf } from './modules/index.js';
 
 export const CAMPAIGN_STAGES = 12;
 
@@ -62,6 +62,10 @@ const round15 = (s) => Math.round(s / 15) * 15;
 
 // Uzman kademesi (çok zor modüller) yalnızca son üç bölümde açılır
 export const EXPERT_STAGE = 10;
+// Bölüm başına ağır bulmaca sayısı [en az, en çok]: son bölümlere doğru düzenli artar
+const HEAVY_PLAN = { 6: [0, 1], 7: [1, 1], 8: [1, 2], 9: [2, 2], 10: [2, 3], 11: [3, 3], 12: [4, 4] };
+// Süre payı: modüllerin tahmini toplam süresi bununla çarpılır. İlk bölümde bol, sonda dar.
+export const stageSlack = (s) => 1.8 - ((s - 1) / (CAMPAIGN_STAGES - 1)) * 0.95;
 const unlockedAt = (s) => [...TIERS[1], ...(s >= 3 ? TIERS[2] : []), ...(s >= 6 ? TIERS[3] : []), ...(s >= EXPERT_STAGE ? TIERS[4] : [])];
 
 /**
@@ -84,6 +88,19 @@ function featuredFor(seed, stage) {
     used.add(pick);
   }
   return pick;
+}
+
+/** Bölümün modülleri: öne çıkan + plana uygun sayıda ağır bulmaca + hafif modüller (tekrarsız) */
+function pickModules(rng, unlocked, featured, regular, s) {
+  const isHeavy = (t) => HEAVY_TYPES.includes(t);
+  const out = [featured];
+  // Final: uzman kademesinin ikisi de bombada
+  if (s === CAMPAIGN_STAGES) out.push(...TIERS[4].filter((t) => t !== featured));
+  const rest = rng.shuffle(unlocked.filter((t) => !out.includes(t)));
+  const target = rng.int(...(HEAVY_PLAN[s] || [0, 0]));
+  out.push(...rest.filter(isHeavy).slice(0, Math.max(0, target - out.filter(isHeavy).length)));
+  out.push(...rest.filter((t) => !isHeavy(t)).slice(0, Math.max(0, regular - out.length)));
+  return out.slice(0, regular);
 }
 
 /**
@@ -117,9 +134,10 @@ export function campaignStage(seed, stage, attempt = 0, difficulty = 'normal') {
   needy = Math.min(3, needy + mod('needyAdd').reduce((a, b) => a + b, 0));
   if (regular + needy > 11) regular = 11 - needy;
 
-  const perModule = 72 - s * 2;
+  // Bombadaki modüller burada kesinleşir (havuz = tam olarak bu modüller); süre onların ağırlığına göre çıkar
+  const pool = pickModules(rng, unlocked, featured, regular, s);
   const timeMul = diff.timeMul * mod('timeMul').reduce((a, b) => a * b, 1);
-  let time = round15((regular * perModule + needy * 20 + rng.int(-20, 20)) * timeMul);
+  let time = round15((effortOf(pool, needy) * stageSlack(s) + rng.int(-15, 15)) * timeMul);
   time = Math.max(120, time + mod('timeAdd').reduce((a, b) => a + b, 0));
 
   let strikes = s <= 6 ? 3 : 2;
@@ -127,7 +145,6 @@ export function campaignStage(seed, stage, attempt = 0, difficulty = 'normal') {
 
   const eventTypes = [...new Set(mod('events').flat())];
   const events = s >= 4 || eventTypes.length > 0;
-  const pool = [...new Set([featured, ...rng.sample(unlocked, Math.min(unlocked.length, regular + 2))])];
 
   return {
     levelId: null,

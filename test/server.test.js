@@ -264,7 +264,7 @@ test('oda sahibi duraklatınca sayaç ve hamleler durur', async () => {
     await wait(30);
     assert.equal(g.paused, false);
     clients[0].emit('game:pause', { paused: true });
-    assert.deepEqual(await paused, { paused: true });
+    assert.deepEqual(await paused, { paused: true, reason: 'host' });
     const before = g.remainingMs();
     const needy = g.modules.find((m) => m.needy);
     const nextAt = needy.nextAt;

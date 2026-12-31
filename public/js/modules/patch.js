@@ -1,6 +1,7 @@
 import { COLOR_HEX } from '/shared/colors.js';
 import { bombText } from '../i18n.js';
 import { cb } from './cb.js';
+import { aria, colorLabel, shapeLabel } from './a11y.js';
 
 const ROWS = [34, 70, 106, 142];
 const SHAPES = {
@@ -23,13 +24,13 @@ export default {
     const plugs = v.plugs
       .map(
         (c, p) =>
-          `<button class="pt-plug ${v.links[p] !== null ? 'linked' : ''}" style="top:${ROWS[p]}px;--c:${COLOR_HEX[c]}" data-local="plug:${p}" aria-label="${c}"><i></i>${cb(c)}</button>`
+          `<button class="pt-plug ${v.links[p] !== null ? 'linked' : ''}" style="top:${ROWS[p]}px;--c:${COLOR_HEX[c]}" data-local="plug:${p}" ${aria(colorLabel(c))}><i></i>${cb(c)}</button>`
       )
       .join('');
     const sockets = v.sockets
       .map(
         (s, k) =>
-          `<button class="pt-sock" style="top:${ROWS[k]}px" data-local="sock:${k}" aria-label="${s}"><svg viewBox="0 0 24 24">${SHAPES[s]}</svg></button>`
+          `<button class="pt-sock" style="top:${ROWS[k]}px" data-local="sock:${k}" ${aria(shapeLabel(s))}><svg viewBox="0 0 24 24">${SHAPES[s]}</svg></button>`
       )
       .join('');
     return `

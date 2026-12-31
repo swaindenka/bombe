@@ -77,6 +77,20 @@ export const STANDARD_TYPES = [...TIERS[1], ...TIERS[2], ...TIERS[3]];
 export const NEEDY_TYPES = [...NEEDY_TIERS[1], ...NEEDY_TIERS[2]];
 export const ALL_TYPES = [...REGULAR_TYPES, ...NEEDY_TYPES];
 
+// Alışkın bir ekibin bir modüle harcadığı tahmini süre (sn). Kampanya süresini ve seviyelerin
+// ağır bulmaca sayısını bu tablo belirler; dengeyi değiştirmek için önce burayı düzeltin.
+export const EFFORT = {
+  wires: 35, switches: 35, tiles: 40, glyphs: 45, arrows: 40,
+  maze: 55, scale: 60, patch: 50, elevator: 60, stroop: 45, safe: 50, gauges: 50,
+  rhythm: 45, cipher: 65, logic: 70, homophones: 55,
+  gears: 85, lights: 90, numpath: 80, codebreaker: 100, nonogram: 110,
+  circuit: 110, twinmaze: 110,
+};
+export const NEEDY_EFFORT = 20;
+/** Kafa yoran, uzun süren bulmacalar: bir bombaya kaç tane düşeceği sınırlanır */
+export const HEAVY_TYPES = REGULAR_TYPES.filter((t) => EFFORT[t] >= 80);
+export const effortOf = (types, needy = 0) => types.reduce((a, t) => a + EFFORT[t], 0) + needy * NEEDY_EFFORT;
+
 // Sürekli ilgi isteyen modüllerin zamanlaması (ms). Modül kendi activeFor değerini verebilir.
 export const NEEDY_TIMING = {
   firstDelay: [25000, 50000],

@@ -1,0 +1,103 @@
+/* ---------- Lobi ---------- */
+.lobby { max-width: 1320px; margin: 0 auto; padding: 14px 18px 120px; }
+.topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.brand { font: 700 28px var(--display); letter-spacing: .2em; color: var(--accent); }
+.room-chip { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); padding: 6px 8px 6px 14px; border-radius: 12px; }
+.room-chip > span { color: var(--muted); font-size: 13px; text-transform: uppercase; font-weight: 700; letter-spacing: .1em; }
+.room-chip b { font: 700 30px/1 var(--mono); letter-spacing: .2em; color: #fff; }
+.topbar-right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.last-result { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
+.last-result.defused { border-left: 4px solid var(--ok); }
+.last-result.exploded { border-left: 4px solid var(--danger); }
+.lobby-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+
+.players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.player {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: 'av name btn' 'av badges btn';
+  align-items: center; column-gap: 10px; row-gap: 3px; background: var(--panel-2); padding: 8px 10px; border-radius: 12px; border: 1px solid transparent;
+}
+.player.me { border-color: rgba(255, 90, 54, .5); }
+.player.offline { opacity: .5; }
+.avatar { grid-area: av; width: 40px; height: 40px; border-radius: 50%; background: hsl(var(--h) 50% 42%); display: flex; align-items: center; justify-content: center; font: 700 19px var(--display); }
+.pname { grid-area: name; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pname small { color: var(--muted); font-weight: 500; }
+.badges { grid-area: badges; display: flex; gap: 4px; flex-wrap: wrap; }
+.player > button { grid-area: btn; }
+.badge { font: 700 11px/1 var(--body); padding: 4px 7px; border-radius: 20px; background: #2f3742; color: #cfd6df; }
+.b-host { background: #4a3c10; color: #ffd36b; }
+.b-defuser { background: #4d1d14; color: #ffa58c; }
+.b-expert { background: #173247; color: #94d3ff; }
+.b-off { background: #333; color: #aaa; }
+
+.tabs { display: flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: 12px; margin-bottom: 14px; width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.tab { background: none; border: 0; color: var(--muted); padding: 8px 11px; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 15px; }
+.tab.on { background: var(--accent); color: #fff; }
+.tab:disabled { cursor: default; }
+.levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+.level {
+  text-align: left; display: flex; flex-direction: column; gap: 3px; position: relative;
+  background: var(--panel-2); border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; color: inherit; cursor: pointer; font: inherit;
+}
+.level:hover:not(:disabled) { border-color: #444d58; }
+.level:disabled { cursor: default; }
+.level.sel { border-color: var(--accent); background: #2b2220; }
+.lv-no { position: absolute; top: 6px; right: 10px; font: 700 28px var(--display); opacity: .22; }
+.lv-name { font: 700 17px var(--display); padding-right: 22px; }
+.lv-meta { font-size: 12.5px; color: var(--muted); }
+.lv-best { font-size: 12.5px; color: #ffd36b; }
+.free-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.range { display: flex; flex-direction: column; gap: 6px; }
+.range-head { display: flex; justify-content: space-between; font-weight: 600; }
+.range-head b { font-family: var(--mono); font-size: 18px; color: #fff; }
+input[type='range'] { accent-color: var(--accent); width: 100%; }
+.field-label { font: 700 13px var(--display); text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 18px 0 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { position: relative; display: inline-flex; align-items: center; background: var(--panel-2); border-radius: 20px; padding: 6px 12px; cursor: pointer; font-size: 14px; border: 1px solid var(--line); user-select: none; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:has(input:checked) { background: #3b2620; border-color: var(--accent); }
+.chip:has(input:disabled) { cursor: default; }
+.toggles { display: flex; flex-direction: column; gap: 12px; }
+.toggle { position: relative; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle-ui { flex: none; width: 42px; height: 24px; border-radius: 12px; background: #3a424c; position: relative; transition: background .2s; margin-top: 2px; }
+.toggle-ui::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
+.toggle input:checked + .toggle-ui { background: var(--accent); }
+.toggle input:checked + .toggle-ui::after { left: 21px; }
+.toggle:has(input:disabled) { cursor: default; }
+.toggle-text { display: flex; flex-direction: column; }
+.toggle-text small, .bomb-lang small { color: var(--muted); font-size: 12.5px; }
+.bomb-lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.bomb-lang > span { display: flex; flex-direction: column; }
+
+.team-line { margin-bottom: 10px; color: var(--muted); }
+.team-line b { color: #fff; font-size: 18px; }
+.stats { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stats th, .stats td { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+.stats th { color: var(--muted); font-weight: 700; font-size: 12.5px; }
+.stats th:not(:first-child), .stats td:not(:first-child) { text-align: center; }
+.records { list-style: none; padding: 0; margin: 0; counter-reset: r; display: flex; flex-direction: column; gap: 6px; }
+.records li {
+  counter-increment: r; display: grid; grid-template-columns: 22px 62px minmax(0, 1fr); grid-template-areas: 'n t team' 'n t meta';
+  background: var(--panel-2); border-radius: 10px; padding: 7px 10px; column-gap: 8px;
+}
+.records li::before { content: counter(r); grid-area: n; font: 700 19px var(--display); color: #ffd36b; align-self: center; }
+.rec-time { grid-area: t; font: 700 18px var(--mono); align-self: center; }
+.rec-team { grid-area: team; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-meta { grid-area: meta; font-size: 12px; color: var(--muted); }
+.start-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 18px 14px 16px; display: flex; justify-content: center; background: linear-gradient(transparent, rgba(10, 12, 15, .96) 45%); z-index: 10; pointer-events: none; }
+.start-bar > * { pointer-events: auto; }
+.waiting { color: var(--muted); padding: 14px; font-weight: 700; }
+
+
+/* Alıştırma modülü seçimi */
+.pick { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; font: 600 14px var(--body); cursor: pointer; }
+.pick:hover:not(:disabled) { border-color: #59636f; }
+.pick.on { background: #3b2620; border-color: var(--accent); }
+.pick:disabled { cursor: default; }
+
+/* Kayıtlı kampanya ve modül istatistikleri */
+.camp-saved { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #173247; border: 1px solid #2b5474; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+.mod-stats .bad { color: #ff8d7a; font-weight: 700; }
+.mod-stats td:last-child { text-align: right; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; }
+.toggle input:focus-visible + .toggle-ui, .chip:has(input:focus-visible) { outline: 3px solid #ffb39f; outline-offset: 2px; }

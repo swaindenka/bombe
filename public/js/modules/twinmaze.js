@@ -1,6 +1,7 @@
 import { TWIN_SIZE } from '/shared/modules/twinmaze.js';
 import { bombText } from '../i18n.js';
 import { esc } from '../dom.js';
+import { dirLabel } from './a11y.js';
 
 function grid(id, pos, goal, side) {
   let cells = '';
@@ -16,7 +17,7 @@ function grid(id, pos, goal, side) {
 
 export default {
   render(v, ctx) {
-    const arrow = (d, ch) => `<button class="plate-btn tw-arrow" data-act='{"move":"${d}"}' aria-label="${d}">${ch}</button>`;
+    const arrow = (d, ch) => `<button class="plate-btn tw-arrow" data-act='{"move":"${d}"}' ${dirLabel(d)}>${ch}</button>`;
     return `
       ${grid(v.ids[0], v.pos[0], v.goal[0], 'l')}${grid(v.ids[1], v.pos[1], v.goal[1], 'r')}
       <div class="lcd tw-moves ${v.limit - v.moves <= 2 ? 'warn' : ''}"><small>${bombText(ctx.lang, 'moves')}</small>${v.moves}/${v.limit}</div>

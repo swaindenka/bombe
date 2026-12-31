@@ -1,6 +1,7 @@
 import { RHYTHM_TIMING } from '/shared/modules/rhythm.js';
 import { bombText } from '../i18n.js';
 import { cb } from './cb.js';
+import { aria, say, colorLabel } from './a11y.js';
 
 /** Desenden yanık/sönük zaman dilimleri: [{on, dur}] */
 function schedule(pattern) {
@@ -15,8 +16,10 @@ function schedule(pattern) {
 
 export default {
   render(v, ctx) {
+    // Işığı göremeyenler için desen yazıyla da okunur
+    const beats = [...v.pattern].map((b) => (b === 'L' ? say('uzun', 'long') : say('kısa', 'short'))).join(', ');
     return `
-      <div class="rh-housing"><div class="rh-lamp ${v.lamp}"></div>${cb(v.lamp, 'cb-center')}</div>
+      <div class="rh-housing" role="img" ${aria(say(`${colorLabel(v.lamp)} lamba, desen: ${beats}`, `${colorLabel(v.lamp)} lamp, pattern: ${beats}`))}><div class="rh-lamp ${v.lamp}"></div>${cb(v.lamp, 'cb-center')}</div>
       <button class="plate-btn rh-press" data-act='{"press":true}'>${bombText(ctx.lang, 'press')}</button>`;
   },
   mount(el, v) {

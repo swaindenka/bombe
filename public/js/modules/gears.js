@@ -1,3 +1,4 @@
+import { aria, say } from './a11y.js';
 import { COLOR_HEX } from '/shared/colors.js';
 import { esc } from '../dom.js';
 import { cbText } from './cb.js';
@@ -60,7 +61,7 @@ export default {
       .join('');
     const motor = `<path d="M${m.x + 12} ${m.y}H${g[0].x}" class="gr-shaft"/><rect x="${m.x - 12}" y="${m.y - 12}" width="24" height="24" rx="4" class="gr-motor"/><circle cx="${m.x}" cy="${m.y}" r="7" fill="${COLOR_HEX[v.motor]}" class="gr-lamp"/><text x="${m.x}" y="${m.y + 2.5}" class="cb-svg gr-cb">${cbText(v.motor)}</text>`;
     const buttons = v.options
-      .map((o, i) => `<button class="plate-btn gr-opt" data-act='{"press":${i}}'><span>${o.dir === 'cw' ? '↻' : '↺'}</span>${esc(String(o.rpm))}</button>`)
+      .map((o, i) => `<button class="plate-btn gr-opt" data-act='{"press":${i}}' ${aria(`${o.dir === 'cw' ? say('saat yönü', 'clockwise') : say('saat yönünün tersi', 'counter-clockwise')} ${o.rpm}`)}><span>${o.dir === 'cw' ? '↻' : '↺'}</span>${esc(String(o.rpm))}</button>`)
       .join('');
     return `
       <svg class="gr-svg" viewBox="${minX.toFixed(1)} ${minY.toFixed(1)} ${(maxX - minX).toFixed(1)} ${(maxY - minY).toFixed(1)}" preserveAspectRatio="xMidYMid meet">${belts}${motor}${gears}</svg>

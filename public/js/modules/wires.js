@@ -1,5 +1,6 @@
 import { COLOR_HEX } from '/shared/colors.js';
 import { cbText } from './cb.js';
+import { aria, say, colorLabel } from './a11y.js';
 
 const OUTLINE = { black: '#8a8f96', white: '#3a3d42' };
 
@@ -22,7 +23,7 @@ export default {
       wires += `<g class="wire-g ${w.cut ? 'is-cut' : ''}">`;
       wires += `<path d="${d}" class="wire-outline" stroke="${OUTLINE[w.color] || '#0d0e10'}"${dash}/>`;
       wires += `<path d="${d}" class="wire" stroke="${COLOR_HEX[w.color]}"${dash}/>`;
-      if (!w.cut) wires += `<path d="${d}" class="wire-hit" data-act='{"cut":${i}}'/>`;
+      if (!w.cut) wires += `<path d="${d}" class="wire-hit" data-act='{"cut":${i}}' role="button" tabindex="0" ${aria(say(`${i + 1}. kablo: ${colorLabel(w.color)}`, `wire ${i + 1}: ${colorLabel(w.color)}`))}/>`;
       wires += '</g>';
     });
     return `<svg viewBox="0 0 200 200" class="wires-svg">${terminals}${wires}</svg>`;

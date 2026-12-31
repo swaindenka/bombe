@@ -1,3 +1,4 @@
+import { switchLabel } from './a11y.js';
 import { GATE_PATH } from '/shared/icons.js';
 import { bombText } from '../i18n.js';
 import { cbText } from './cb.js';
@@ -24,7 +25,7 @@ export default {
     const sw = v.inputs
       .map(
         (on, i) =>
-          `<div class="lg-swbox"><span>${'ABC'[i]}</span><button class="sw lg-sw ${on ? 'up' : 'down'}" data-act='{"toggle":${i}}' aria-label="${'ABC'[i]}"><span class="sw-knob"></span></button></div>`
+          `<div class="lg-swbox"><span>${'ABC'[i]}</span><button class="sw lg-sw ${on ? 'up' : 'down'}" data-act='{"toggle":${i}}' ${switchLabel('ABC'[i], on)}><span class="sw-knob"></span></button></div>`
       )
       .join('');
     return `

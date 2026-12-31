@@ -34,7 +34,7 @@ export default (L, _CL, { solo = false } = {}) => {
     <h3>Bomba nasıl çalışır?</h3>
     <ul>
       <li>Bütün normal modüller çözülünce bomba imha edilir. Çözülen modülün sağ üst ışığı <b>yeşil</b> yanar.</li>
-      <li>Her yanlış hamle bir <b>HATA</b> yazdırır ve sayacı ${mark('%25 hızlandırır')}. Hata hakkı dolarsa ya da süre biterse bomba patlar.</li>
+      <li>Her yanlış hamle bir <b>HATA</b> yazdırır ve sayacı ${mark('%25 hızlandırır')} (kampanyadaki ⚡ Hassas devre koşulunda %50). Hata hakkı dolarsa ya da süre biterse bomba patlar.</li>
       <li><b>Sürekli ilgi isteyen</b> modüller (⏱, üstünde küçük geri sayım olanlar) çözülmez. Devreye girdiklerinde süreleri bitmeden doğru hamle yapılmalıdır.</li>
       <li>Her sayfa aynı düzendedir: <b>👁 Tanıma</b>, <span class="need-chip">Gerekenler</span>, kurallar, <b>📝 Örnek</b>, <b>⚠ Dikkat</b>.</li>
     </ul>
@@ -61,15 +61,15 @@ export default (L, _CL, { solo = false } = {}) => {
 
     <h3>Hangi modül hangi bilgiyi ister?</h3>
     ${needsTable(L)}
-    ${example(L, 'İmhacıya önce kenarları (<b>E</b> tuşu) okutun; seri numarasını, pilleri, yanan göstergeleri ve portları <b>ortak notlara</b> yazın. Bu bilgiler bomba boyunca değişmez.', 'İlk 30 saniye')}
-    ${warn(L, ['Pil yuvası değil pil; port plakası değil port sayılır.', 'İmhacıya yorum değil, gördüğünü sorun: "Kaç tane?", "Hangi renk?", "Yukarıdan kaçıncı?"'])}`;
+    ${example(L, solo ? 'Önce <b>E</b> ile kenarlara bakın; seri numarasının son rakamını, pilleri, yanan göstergeleri ve portları aklınızda tutun ya da bir kâğıda yazın. Bu bilgiler bomba boyunca değişmez.' : 'İmhacıya önce kenarları (<b>E</b> tuşu) okutun; seri numarasını, pilleri, yanan göstergeleri ve portları <b>ortak notlara</b> yazın. Bu bilgiler bomba boyunca değişmez.', 'İlk 30 saniye')}
+    ${warn(L, ['Pil yuvası değil pil; port plakası değil port sayılır.', solo ? 'Kasaya bir kez bakıp not almak, her modülde yeniden bakmaktan hızlıdır.' : 'İmhacıya yorum değil, gördüğünü sorun: "Kaç tane?", "Hangi renk?", "Yukarıdan kaçıncı?"'])}`;
   return `
     ${solo ? soloLead : `<p class="lead">This manual is for the experts who <b>cannot see</b> the bomb. It never hands you the answer; it gives you the <b>rule</b>. The defuser describes what they see, you apply the rule and tell them what to do. ${mark('The defuser may not read this manual.')}</p>`}
 
     <h3>How the bomb works</h3>
     <ul>
       <li>The bomb is defused once every regular module is solved. A solved module’s top-right light turns <b>green</b>.</li>
-      <li>Every wrong action records a <b>STRIKE</b> and makes the timer ${mark('25% faster')}. Run out of strikes or time and the bomb explodes.</li>
+      <li>Every wrong action records a <b>STRIKE</b> and makes the timer ${mark('25% faster')} (50% under the ⚡ Sensitive circuit campaign condition). Run out of strikes or time and the bomb explodes.</li>
       <li><b>Needy</b> modules (⏱, with a small countdown on top) are never solved. When one switches on, the right action must be taken before its countdown ends.</li>
       <li>Every page has the same layout: <b>👁 Recognize</b>, <span class="need-chip">You need</span>, rules, <b>📝 Example</b>, <b>⚠ Watch out</b>.</li>
     </ul>
@@ -96,6 +96,6 @@ export default (L, _CL, { solo = false } = {}) => {
 
     <h3>Which module needs which info?</h3>
     ${needsTable(L)}
-    ${example(L, 'Have the defuser read the edges first (<b>E</b> key) and write the serial number, batteries, lit indicators and ports into the <b>shared notes</b>. They never change during the bomb.', 'The first 30 seconds')}
-    ${warn(L, ['Count batteries, not holders; ports, not plates.', 'Ask what they see, not what they think: "How many?", "Which colour?", "Which one from the top?"'])}`;
+    ${example(L, solo ? 'Look at the edges first (<b>E</b> key) and remember or jot down the last serial digit, batteries, lit indicators and ports. They never change during the bomb.' : 'Have the defuser read the edges first (<b>E</b> key) and write the serial number, batteries, lit indicators and ports into the <b>shared notes</b>. They never change during the bomb.', 'The first 30 seconds')}
+    ${warn(L, ['Count batteries, not holders; ports, not plates.', solo ? 'Checking the casing once and taking notes is faster than looking again for every module.' : 'Ask what they see, not what they think: "How many?", "Which colour?", "Which one from the top?"'])}`;
 };

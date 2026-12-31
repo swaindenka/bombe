@@ -59,19 +59,19 @@ export default (L) => {
     ${example(
       L,
       tr
-        ? 'Üst: beyaz daire · Alt: turuncu üçgen · Sağ: beyaz elmas · çerçeve yeşil.<br>Deneyin A↑ B↑ C↓: üst = ikisi de açık → açık; alt = en az biri açık → açık, turuncu → <b>kapalı</b>; sağ = açık ile kapalı farklı → <b>açık</b> ✔.'
-        : 'Top: white circle · Bottom: amber triangle · Right: white diamond · green ring.<br>Try A↑ B↑ C↓: top = both on → on; bottom = at least one on → on, amber → <b>off</b>; right = on vs off differ → <b>on</b> ✔.'
+        ? 'Üst: beyaz üçgen · Alt: turuncu üçgen · Sağ: beyaz daire · çerçeve yeşil.<br>Sondan başlayın: çıkış açık olmalı ve sağ kapı daire → üst de alt da <b>açık</b> gelmeli. Alt kapı turuncu üçgen: ancak B ve C <b>ikisi de kapalıyken</b> açılır → B↓ C↓. Üst üçgene en az bir açık giriş gerek, B kapalı → <b>A↑</b>. Dizilim: A↑ B↓ C↓ ✔.'
+        : 'Top: white triangle · Bottom: amber triangle · Right: white circle · green ring.<br>Start from the end: the output must be on and the right gate is a circle → top and bottom must both be <b>on</b>. The bottom gate is an amber triangle: it is on only when B and C are <b>both off</b> → B↓ C↓. The top triangle needs at least one input on and B is off → <b>A↑</b>. Setting: A↑ B↓ C↓ ✔.'
     )}
     ${warn(
       L,
       tr
         ? [
             '<b>Sondan başa düşünün:</b> sağ kapının istenen çıkışı vermesi için üst ve alt kapıdan ne gelmesi gerektiğini bulun, sonra o kapıları besleyen A, B, C’yi seçin. Önce B’ye karar verin; iki kapıya birden gider.',
-            'Birden çok doğru dizilim olabilir; biri yeter. Lamba siz TEST’e basana kadar hiçbir şey göstermez.',
+            '8 dizilimden en çok 2’si doğrudur; biri yeter. Lamba siz TEST’e basana kadar hiçbir şey göstermez.',
           ]
         : [
             '<b>Work backwards:</b> find what the top and bottom gates must output for the right gate to give the required result, then pick A, B, C to feed them. Decide B first; it feeds both gates.',
-            'Several settings may work; any one will do. The lamp shows nothing until TEST.',
+            'At most 2 of the 8 settings are right; either will do. The lamp shows nothing until TEST.',
           ]
     )}`;
 };

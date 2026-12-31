@@ -2,18 +2,18 @@
 // asıl zorluk doğru kelimeyi sesli olarak tarif etmek. Kılavuzdaki tabloda ekrandaki kelimenin
 // karşılığı olan kelimeye basılır. Üç aşama.
 
-import { HOMOPHONES } from '../words.js';
+import { HOMOPHONES, HOMOPHONE_GROUPS } from '../words.js';
 
 export const HOMOPHONE_STAGES = 3;
 
 function newStage(rng, lang) {
   const list = HOMOPHONES[lang] || HOMOPHONES.tr;
   const [display, target] = rng.pick(list);
-  const others = rng.sample(
-    list.map((p) => p[0]).filter((w) => w !== target),
-    3
-  );
-  return { display, target, buttons: rng.shuffle([target, ...others]) };
+  // Düğmelerde önce hedefe en çok benzeyen kelimeler bulunsun: iş doğru tarif etmeye kalsın
+  const twins = (HOMOPHONE_GROUPS[lang] || HOMOPHONE_GROUPS.tr).find((g) => g.includes(target)).filter((w) => w !== target);
+  const near = rng.shuffle(twins).slice(0, 2);
+  const far = rng.sample(list.map((p) => p[0]).filter((w) => w !== target && !near.includes(w)), 3 - near.length);
+  return { display, target, buttons: rng.shuffle([target, ...near, ...far]) };
 }
 
 export default {

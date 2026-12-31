@@ -14,6 +14,9 @@ import { VERSION } from '/shared/version.js';
 import { reportError, installGlobalHandlers } from './errors.js';
 import { LEVELS } from '/shared/levels.js';
 import { settingsHTML, bindSettings } from './ui.js';
+import { confirmDialog, linkDialog } from './dialog.js';
+import { recordResult, recordPractice, backupCampaign, savedCampaign, forgetCampaign, clearStats } from './records.js';
+import { Tutorial } from './tutorial.js';
 
 applyPrefs();
 
@@ -34,6 +37,8 @@ const state = {
   result: null,
   resultAt: 0,
   screen: null,
+  startTutorial: false, // eğitim için açılan oda: ilk alıştırma turunda adımlar gösterilir
+  tutorial: null,
 };
 const timer = new Timer();
 window.__bombe = state; // hata ayıklama için
@@ -57,7 +62,10 @@ function showHome() {
       <form class="card home-card" id="homeForm" autocomplete="off">
         <label class="field"><span>${t('yourName')}</span><input id="nameInput" maxlength="20" placeholder="${esc(t('namePlaceholder'))}" value="${esc(name)}"></label>
         <button type="button" class="btn btn-primary btn-big" data-ui="create">💣 ${t('createRoom')}</button>
-        <button type="button" class="btn" data-ui="solo">👤 ${t('playSolo')}</button>
+        <div class="home-alt">
+          <button type="button" class="btn" data-ui="solo">👤 ${t('playSolo')}</button>
+          <button type="button" class="btn" data-ui="practice">🧪 ${t('modePractice')}</button>
+        </div>
         <label class="check-line"><input type="checkbox" id="publicInput" ${storage.get('bombe.publicDefault', false) ? 'checked' : ''}> <span>🌐 ${t('listPublic')}</span></label>
         <div class="or"><span>${t('or')}</span></div>
         <div class="join-row">
@@ -77,7 +85,10 @@ function showHome() {
           <li><span>📖</span><p>${t('how2')}</p></li>
           <li><span>🎧</span><p>${t('how3')}</p></li>
         </ol>
-        <button class="btn btn-ghost" data-ui="manual">📖 ${t('readManual')}</button>
+        <div class="home-alt">
+          <button class="btn btn-primary" data-ui="tutorial">🎓 ${t('startTutorial')}</button>
+          <button class="btn btn-ghost" data-ui="manual">📖 ${t('readManual')}</button>
+        </div>
       </section>
       <p class="version-tag">BOMBE v${VERSION}</p>
     </div>`;
@@ -97,6 +108,7 @@ function modeLabel(r) {
   if (r.mode === 'campaign') return `🎯 ${t('modeCampaign')}${r.stage ? ` · ${t('campaignStage')} ${r.stage}` : ''}`;
   if (r.mode === 'free') return `🎲 ${t('modeFree')}`;
   if (r.mode === 'solo') return `👤 ${t('modeSolo')}`;
+  if (r.mode === 'practice') return `🧪 ${t('modePractice')}`;
   const i = LEVELS.findIndex((l) => l.id === r.levelId);
   return `🏁 ${t('levelShort')} ${i + 1}`;
 }
@@ -203,6 +215,8 @@ function closeManual() {
 }
 
 function destroyGame() {
+  state.tutorial?.destroy();
+  state.tutorial = null;
   state.view?.destroy();
   state.view = null;
   state.init = null;
@@ -246,7 +260,7 @@ function mountGame(init) {
   state.screen = 'game';
   timer.sync(init.timer);
   screen.innerHTML = '';
-  const opts = { timer, isHost: state.room?.hostId === state.me };
+  const opts = { timer, room: state.room, me: state.me, tutorial: state.startTutorial };
   try {
     state.view = init.role === 'defuser' ? new DefuserView(screen, init, opts) : new ExpertView(screen, init, opts);
   } catch (err) {
@@ -254,7 +268,14 @@ function mountGame(init) {
     showCrash(reportError(err, `mount ${init.role}`));
     return;
   }
-  showTip(init.solo ? 'solo' : init.role);
+  if (init.practice) {
+    if (state.startTutorial && init.role === 'defuser') {
+      state.tutorial = new Tutorial(state.view, { finish: () => {} });
+    }
+    state.startTutorial = false;
+    return;
+  }
+  showTip(init.solo && init.soloDifficulty ? 'solo' : init.role);
 }
 
 /** Her rol için bir kerelik kısa ipucu */
@@ -317,18 +338,24 @@ function enteredRoom(res) {
   history.replaceState(null, '', `?room=${res.code}`);
 }
 
-async function createRoom({ solo = false } = {}) {
-  const name = readName();
+async function createRoom({ mode = null, tutorial = false } = {}) {
+  // Eğitim ve alıştırma için ad şart değil
+  const name = document.getElementById('nameInput')?.value.trim() || mode !== 'practice' ? readName() : t('guestName');
   if (!name) return;
   // Tek başına oynamak için açılan oda her zaman gizlidir
-  const isPublic = !solo && !!document.getElementById('publicInput')?.checked;
+  const isPublic = !mode && !!document.getElementById('publicInput')?.checked;
   const res = await request('room:create', { name, lang: getLang(), public: isPublic });
   if (!res?.ok) {
     if (res?.error) toast(t('err_' + res.error), 'danger');
     return;
   }
   enteredRoom(res);
-  if (solo) socket.emit('room:settings', { mode: 'solo' });
+  if (mode) socket.emit('room:settings', { mode });
+  if (tutorial) {
+    state.startTutorial = true;
+    socket.emit('room:settings', { practiceType: 'wires' });
+    socket.emit('game:start');
+  }
 }
 
 async function joinRoom() {
@@ -354,6 +381,7 @@ async function rejoin() {
     if (state.room) {
       state.room = null;
       route();
+      toast(t(savedCampaign() ? 'roomGoneCampaign' : 'roomGone'), 'warn', 7000);
     }
   }
 }
@@ -370,8 +398,8 @@ function leaveRoom() {
 function copyLink() {
   const url = `${location.origin}/?room=${state.room.code}`;
   const done = () => toast(t('copied'), 'ok');
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => prompt(t('copyLink'), url));
-  else prompt(t('copyLink'), url);
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(url).then(done, () => linkDialog(t('copyLink'), url));
+  else linkDialog(t('copyLink'), url);
 }
 
 // --- Genel tıklamalar ---
@@ -391,7 +419,9 @@ document.addEventListener('click', (e) => {
   if (!el || el.disabled) return;
   const ui = el.dataset.ui;
   if (ui === 'create') createRoom();
-  else if (ui === 'solo') createRoom({ solo: true });
+  else if (ui === 'solo') createRoom({ mode: 'solo' });
+  else if (ui === 'practice') createRoom({ mode: 'practice' });
+  else if (ui === 'tutorial') createRoom({ mode: 'practice', tutorial: true });
   else if (ui === 'join' && el.type !== 'submit') joinRoom();
   else if (ui === 'joinPublic') {
     const input = document.getElementById('codeInput');
@@ -409,12 +439,34 @@ document.addEventListener('click', (e) => {
   else if (ui === 'start' || ui === 'again') socket.emit('game:start');
   else if (ui === 'lobby') socket.emit('game:lobby');
   else if (ui === 'hold') socket.emit('campaign:hold');
-  else if (ui === 'kick' && confirm(t('kickConfirm', { name: el.dataset.name }))) socket.emit('room:kick', { playerId: el.dataset.kick });
+  else if (ui === 'takeover') socket.emit('game:takeover', { playerId: el.dataset.player });
+  else if (ui === 'kick') {
+    const playerId = el.dataset.kick;
+    confirmDialog(t('kickConfirm', { name: el.dataset.name }), { ok: t('kick'), danger: true }).then((yes) => yes && socket.emit('room:kick', { playerId }));
+  }
+  else if (ui === 'practiceModule') {
+    socket.emit('room:settings', { mode: 'practice', practiceType: el.dataset.type });
+    window.scrollTo(0, 0);
+  }
+  else if (ui === 'clearStats') {
+    confirmDialog(t('statsClearConfirm'), { ok: t('statsClear'), danger: true }).then((yes) => {
+      if (!yes) return;
+      clearStats();
+      if (state.screen === 'lobby') showLobby();
+    });
+  }
+  else if (ui === 'campaignRestore') socket.emit('campaign:restore', savedCampaign());
   else if (ui === 'tipOk') {
     storage.set('bombe.tip.' + el.dataset.role, true);
     el.closest('.tip-card')?.remove();
   }
-  else if (ui === 'campaignNew' && confirm(t('campaignNewConfirm'))) socket.emit('campaign:new');
+  else if (ui === 'campaignNew') {
+    confirmDialog(t('campaignNewConfirm'), { ok: t('campaignNew'), danger: true }).then((yes) => {
+      if (!yes) return;
+      forgetCampaign();
+      socket.emit('campaign:new');
+    });
+  }
   else if (ui === 'lang') {
     setLang(el.dataset.lang);
     if (state.screen === 'home') showHome();
@@ -424,6 +476,7 @@ document.addEventListener('click', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('dialog')) return;
   if (e.key === 'Escape' && settingsLayer.innerHTML) toggleSettings(false);
   else if (e.key === 'Escape' && manualLayer.innerHTML) closeManual();
 });
@@ -467,6 +520,8 @@ function checkVersion(v) {
 socket.on('room:state', (room) => {
   checkVersion(room.version);
   state.room = room;
+  backupCampaign(room, state.me);
+  state.view?.onRoom?.(room, state.me);
   route();
 });
 
@@ -492,8 +547,15 @@ socket.on('game:timer', (tp) => {
   timer.sync(tp);
   state.view?.onTimer?.(tp);
 });
-socket.on('game:strike', (s) => state.view?.onStrike?.(s));
-socket.on('game:solved', (s) => state.view?.onSolved?.(s));
+socket.on('game:practice', (p) => state.view?.onPractice?.(p));
+socket.on('game:strike', (s) => {
+  if (state.init?.practice && s.type) recordPractice(s.type, { strikes: 1 });
+  state.view?.onStrike?.(s);
+});
+socket.on('game:solved', (s) => {
+  if (state.init?.practice && s.type) recordPractice(s.type, { seen: 1, solved: 1 });
+  state.view?.onSolved?.(s);
+});
 socket.on('game:needy', (n) => state.view?.onNeedy?.(n));
 socket.on('game:event', (ev) => state.view?.onEvent?.(ev));
 socket.on('game:paused', (p) => state.view?.onPaused?.(p));
@@ -501,6 +563,7 @@ socket.on('notes:update', (n) => state.view?.onNotes?.(n));
 socket.on('game:manual', (m) => state.view?.onManual?.(m));
 socket.on('game:end', (r) => {
   const first = !state.result;
+  recordResult(r);
   state.result = r;
   state.autoAt = r.autoNext && !r.autoNext.held ? performance.now() + (r.autoNext.inMs || 0) : 0;
   state.lastBeep = null;
